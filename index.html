@@ -459,6 +459,7 @@ async function loadAll(docs) {
 /* ---------- boot / lock / setup ---------- */
 async function boot() {
   store = await initStore();
+  if (store.kind === 'local' && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
   let docs;
   try { docs = await store.all(); }
   catch (e) { return showLockMessage('Can’t reach your saved data', 'Check your connection, then try again. Nothing has been changed.', true); }
@@ -476,7 +477,20 @@ const privacyPoints = () => `<div class="privacy-points">
   <div>${ico('lock')}<span>Your entries are encrypted on this device with your passcode before they’re saved. Without the passcode they can’t be read.</span></div>
   <div>${ico('check')}<span>Saved to ${esc(storeLabel())}. There’s no sharing feature, no tracking, and the page loads nothing from other sites.</span></div>
   <div>${ico('shield')}<span>Every dose is checked against your limits and known risky combinations before you log it.</span></div></div>`;
-function showSetup() {
+function showWelcomeLocal() {
+  showLock(`${brandHTML('Track when things kick in, peak and wear off.')}
+  <div class="privacy-points">
+    <div>${ico('check')}<span>Your journal is saved only on this device. Nothing is uploaded or shared, there’s no tracking, and it works offline.</span></div>
+    <div>${ico('shield')}<span>There’s no passcode, so your history and the emergency screen open instantly when you need them. Your phone’s lock screen protects it. You can add a passcode later in Settings.</span></div>
+    <div>${ico('warn')}<span>Every dose is checked against your limits and known risky combinations before you log it.</span></div></div>
+  <div class="card" style="display:flex;flex-direction:column;gap:12px">
+    <label class="check"><input type="checkbox" id="ex" checked><span>Add a few example entries so you can see how it works. You can remove them in one tap.</span></label>
+    <button class="btn btn-primary btn-block" data-act="startLocal">Get started</button>
+    <button class="btn btn-ghost" data-act="setupWithPass">Use a passcode instead</button>
+  </div>`);
+}
+function showSetup(forcePass) {
+  if (!forcePass && store.kind !== 'cloud') return showWelcomeLocal();
   showLock(`${brandHTML('Track when things kick in, peak and wear off.')}
   ${privacyPoints()}
   <form id="setupForm" class="card" style="display:flex;flex-direction:column;gap:12px">
@@ -893,7 +907,7 @@ function renderSettings() {
   <div class="view">
     <section class="section"><h3>Privacy</h3>
       <div class="card section">
-        <p style="font-size:.9rem">${vault.enc ? '<b>Encrypted with your passcode.</b> ' : '<b>Not encrypted.</b> '}Stored in ${esc(storeLabel())}. Nothing is shared, and the page makes no requests to other sites.</p>
+        <p style="font-size:.9rem">${vault.enc ? '<b>Encrypted with your passcode.</b> ' : store.kind === 'cloud' ? '<b>Not encrypted.</b> ' : '<b>No passcode.</b> Anyone who unlocks this device can open it. '}Stored in ${esc(storeLabel())}. Nothing is shared, and the page makes no requests to other sites.</p>
         ${vault.enc ? `<div class="field"><label for="autoLock">Lock automatically after</label><select id="autoLock">${[[1, '1 minute'], [5, '5 minutes'], [15, '15 minutes'], [60, '1 hour'], [0, 'Never']].map(([v, l]) => `<option value="${v}" ${st.autoLock == v ? 'selected' : ''}>${l} of inactivity</option>`).join('')}</select></div>
         <div class="btn-row"><button class="btn" data-act="changePass">Change passcode</button><button class="btn" data-act="lock">${ico('lock')}Lock now</button></div>`
       : `<button class="btn btn-primary" data-act="changePass">${ico('lock')}Turn on passcode encryption</button>`}
@@ -1170,6 +1184,11 @@ async function deliver(filename, data, mime) {
       const dl = await claude.use('downloads');
       if (dl) { const r = await dl.save({ filename, data }); toast(r?.status === 'saved' ? 'Saved' : 'Sent to your downloads'); return; }
     } else {
+      const file = new File([data], filename, { type: mime });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: filename }); return; }
+        catch (e) { if (e && e.name === 'AbortError') return toast('Save cancelled'); }
+      }
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: mime })); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Saved'); return;
     }
   } catch (e) { if (e && e.code === 'declined') return toast('Save cancelled'); }
@@ -1242,7 +1261,9 @@ const ACT = {
   tab: el => { view = el.dataset.v; render(); window.scrollTo(0, 0); },
   closeSheet: () => closeSheet(),
   retryBoot: () => boot(),
-  setupNoPass: async () => { if (!confirmTwice('setupNoPass', 'Tap again to continue without encryption')) return; await createVault(null, $('#ex')?.checked); },
+  startLocal: async () => { await createVault(null, $('#ex')?.checked); },
+  setupWithPass: () => showSetup(true),
+  setupNoPass: async () => { if (store.kind !== 'cloud') return showWelcomeLocal(); if (!confirmTwice('setupNoPass', 'Tap again to continue without encryption')) return; await createVault(null, $('#ex')?.checked); },
   forgot: () => openWipe(true),
   lock: () => lockNow(),
   toggleDiscreet: () => { S.meta.settings.discreet = !S.meta.settings.discreet; persist('meta'); render(); toast(S.meta.settings.discreet ? 'Discreet mode on' : 'Discreet mode off'); },
