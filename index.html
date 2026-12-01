@@ -212,6 +212,11 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .stat-grid .card{padding:12px}
 .stat-grid small{font-size:.72rem;display:block}
 .phone{font-family:var(--f-mono);font-size:1.25rem;font-weight:700;user-select:all}
+.hr summary{cursor:pointer;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;list-style:none}
+.hr summary::-webkit-details-marker{display:none}
+.hr summary::before{content:"▸";color:var(--muted)}
+.hr[open] summary::before{content:"▾"}
+.hr-tips{display:flex;flex-direction:column;gap:8px;font-size:.88rem}
 .disclaimer{font-size:.78rem;color:var(--muted)}
 </style>
 
@@ -308,6 +313,43 @@ const DEFAULT_RULES = [
   { a: 'antihistamine', b: 'antihistamine', level: 'warn', msg: 'Two antihistamines are active. They usually are not meant to be combined.' },
   { a: 'stimulant', b: 'stimulant', level: 'warn', msg: 'Stimulants stack. Watch for a racing heart, jitters and trouble sleeping.' }
 ];
+/* ---------- harm reduction (timelines and ranges from Erowid's Vaults; combination labels from TripSit's chart) ---------- */
+const NOT_REC = 'Erowid’s ranges describe what people report and are not recommendations.';
+const HR_PRESETS = [
+  { id: 'lsd', name: 'LSD', aka: 'acid, blotter', unit: 'µg', dose: 50, ref: 100, onset: 40, tmax: 150, half: 3.6, dur: 8.5, strongAt: 150, heavyAt: 400, tags: ['psychedelic'], color: '#8A5CC7', notes: 'Erowid oral ranges: threshold 10–20 µg · light 20–75 · common 50–150 · strong 150–400 · heavy 400+. Timeline: onset 20–60 min, plateau 3–6 h, total 6–11 h, after effects 2–5 h. A blotter tab usually holds 30–100 µg, but you can’t know without testing. NBOMe compounds have been sold as LSD blotter; a reagent test kit can tell them apart. ' + NOT_REC },
+  { id: 'psilocybin', name: 'Psilocybin mushrooms', aka: 'dried P. cubensis, oral', unit: 'g', dose: 1, ref: 2, onset: 35, tmax: 100, half: 2.5, dur: 5.5, strongAt: 2.5, heavyAt: 5, tags: ['psychedelic'], color: '#B5651D', notes: 'Erowid ranges for dried P. cubensis: threshold 0.25 g · light 0.25–1 · common 1–2.5 · strong 2.5–5 · heavy 5+. Potency can vary as much as 10×; grinding and mixing a batch evens it out. Timeline: onset 15–60 min, plateau 2–4 h, total 4–7 h. ' + NOT_REC },
+  { id: 'ketamine', name: 'Ketamine (insufflated)', aka: 'K, nasal', unit: 'mg', dose: 20, ref: 50, onset: 10, tmax: 25, half: 2.5, dur: 1, strongAt: 60, heavyAt: 100, tags: ['dissociative'], color: '#4A5BA8', notes: 'Erowid nasal ranges: threshold 10–15 mg · light 15–30 · common 30–75 · strong 60–125 · K-hole 100–250. Timeline: onset 5–15 min, total 45–60 min, after effects 1–3 h. Erowid advises no food for 1.5 h before. Sit or lie down, never mix with alcohol or other depressants, and don’t use alone. Frequent use can seriously damage the bladder. ' + NOT_REC },
+  { id: 'thc-smoked', name: 'THC (smoked or vaped)', aka: 'cannabis flower, vape', unit: 'hits', dose: 1, ref: 2, onset: 3, tmax: 20, half: 1, dur: 2.5, tags: ['cannabis'], color: '#5A8F3C', notes: 'Erowid suggests taking a small hit, then waiting 5–15 minutes before more. Concentrates and extracts are far stronger than flower, so start with a tiny hit. Timeline: onset 0–10 min, peak 15–30 min, total 1–4 h. Don’t drive.' },
+  { id: 'thc-edible', name: 'THC (edible)', aka: 'gummies, oral THC', unit: 'mg', dose: 2.5, ref: 5, onset: 60, tmax: 180, half: 3, dur: 7, interval: 2, strongAt: 10, heavyAt: 20, tags: ['cannabis'], color: '#3A9C8F', notes: 'Erowid oral THC ranges without tolerance: light 2–4 mg · medium 3–8 · strong 4–15 (daily users tolerate more). Onset takes 30–120 min, so wait at least 2 hours before taking more; most bad edible experiences come from redosing too soon. Peak 2–4 h, total 4–10 h. ' + NOT_REC },
+  { id: 'cbd', name: 'CBD (oral)', aka: 'cannabidiol oil, gummies', unit: 'mg', dose: 25, ref: 25, onset: 45, tmax: 150, half: 6, dur: 5, tags: ['cbd'], color: '#7A6A55', notes: 'Erowid has no CBD dosage page; timing follows published oral studies (peak about 1–4 h). CBD can raise blood levels of some prescription drugs, such as warfarin or clobazam, so ask a pharmacist if you take other medication.' }
+];
+const HR_RULES = [
+  { a: 'psychedelic', b: 'lithium', level: 'danger', msg: 'Lithium with psychedelics is linked to seizures in many reports, including an analysis of Erowid experience reports. Avoid this combination.' },
+  { a: 'psychedelic', b: 'tramadol', level: 'danger', msg: 'Tramadol lowers the seizure threshold, and psychedelics can occasionally cause seizures (TripSit: unsafe).' },
+  { a: 'dissociative', b: 'alcohol', level: 'danger', msg: 'Ketamine with alcohol carries a very high risk of vomiting and passing out, and vomit can be inhaled (TripSit: dangerous). If someone is unresponsive, roll them onto their side and call emergency services.' },
+  { a: 'dissociative', b: 'opioid', level: 'danger', msg: 'Ketamine with opioids can cause unexpected unconsciousness and slowed breathing (TripSit: dangerous). Don’t combine, and never use alone.' },
+  { a: 'dissociative', b: 'benzodiazepine', level: 'warn', msg: 'Benzodiazepines add to ketamine’s sedation and loss of coordination, and high doses can cause sudden unconsciousness (TripSit: caution).' },
+  { a: 'dissociative', b: 'sedating', level: 'warn', msg: 'Sedating medicine adds to ketamine’s sedation and loss of coordination. Stay seated or lying down.' },
+  { a: 'dissociative', b: 'strong-stimulant', level: 'warn', msg: 'Amphetamines or cocaine with ketamine strain the heart and raise blood pressure (TripSit: caution).' },
+  { a: 'psychedelic', b: 'strong-stimulant', level: 'warn', msg: 'Amphetamines or cocaine with psychedelics raise anxiety, heart rate and blood pressure (TripSit: caution).' },
+  { a: 'psychedelic', b: 'cannabis', level: 'warn', msg: 'Cannabis can sharply and unpredictably intensify a psychedelic experience and raises the chance of anxiety or paranoia (TripSit: caution). Use very little, if any.' },
+  { a: 'psychedelic', b: 'psychedelic', level: 'warn', msg: 'Two psychedelics are active. Their effects stack and can become overwhelming.' },
+  { a: 'psychedelic', b: 'maoi', level: 'warn', msg: 'MAOIs change how psychedelics act, and psilocybin can feel stronger and last longer (TripSit: low risk & synergy). Start much lower.' },
+  { a: 'psychedelic', b: 'ssri', level: 'warn', msg: 'SSRIs usually blunt psychedelic effects (TripSit: low risk & decrease). Don’t take more to make up for it, and don’t stop a prescribed SSRI without your prescriber.' },
+  { a: 'cannabis', b: 'alcohol', level: 'warn', msg: 'Alcohol and cannabis together often cause nausea, dizziness and vomiting, especially when drinking comes first.' }
+];
+const HR_TAGS = ['psychedelic', 'dissociative', 'cannabis'];
+PRESETS.push(...HR_PRESETS);
+const META_V = 2;
+function upgradeMeta(m) {
+  if ((m.v || 1) >= META_V) return false;
+  const have = new Set(m.substances.map(x => x.id));
+  HR_PRESETS.forEach(x => { if (!have.has(x.id)) m.substances.push(cSub({ ...x })); });
+  const rk = new Set(m.rules.map(r => r.a + '|' + r.b));
+  HR_RULES.forEach(r => { if (!rk.has(r.a + '|' + r.b)) m.rules.push({ id: uid(), ...r }); });
+  m.v = META_V; return true;
+}
+DEFAULT_RULES.push(...HR_RULES);
 const DEFAULT_METRICS = [
   { id: 'effect', name: 'Effect strength', type: 'scale' },
   { id: 'energy', name: 'Energy', type: 'scale' },
@@ -323,8 +365,8 @@ const STOMACH = [['', 'Not noted'], ['empty', 'Empty stomach'], ['light', 'Light
 
 function defaultMeta() {
   return {
-    v: 1,
-    substances: PRESETS.map(p => ({ ...p, tags: [...p.tags], archived: false, pinned: !!p.pinned })),
+    v: META_V,
+    substances: PRESETS.map(p => cSub({ ...p, tags: [...p.tags], archived: false, pinned: !!p.pinned })),
     rules: DEFAULT_RULES.map(r => ({ id: uid(), ...r })),
     metrics: DEFAULT_METRICS.map(m => ({ ...m })),
     fields: DEFAULT_FIELDS.map(f => ({ ...f })),
@@ -365,7 +407,9 @@ function phase(s, m) {
   if (m < k.end) return { key: 'wear', label: 'Wearing off' };
   return { key: 'tail', label: 'Fading' };
 }
-const inEffect = (d, s, t) => { const m = (t - d.t) / MIN; return m >= 0 && m < s.dur * 60; };
+// For combination warnings a dose counts while its effects last, or while its estimated level is still above half its
+// peak (up to 12 h). That keeps warnings on through after-effects, such as ketamine lingering after the high fades.
+const inEffect = (d, s, t) => { const m = (t - d.t) / MIN; return m >= 0 && (m < s.dur * 60 || (m < 12 * 60 && shape(s, m) >= 0.5)); };
 function isShown(d, s, t) { const m = (t - d.t) / MIN; return m >= -5 && m < 48 * 60 && (m < s.dur * 60 || shape(s, m) > 0.12); }
 
 /* ---------- state ---------- */
@@ -376,7 +420,7 @@ const sub = id => S.meta.substances.find(s => s.id === id);
 const discreet = () => S?.meta.settings.discreet;
 const nameOf = s => !s ? 'Unknown' : discreet() ? s.name.slice(0, 1) + '•••' : s.name;
 const amtOf = (a, s) => discreet() ? '•• ' + esc(s?.unit || '') : `${fmtNum(a)} ${esc(s?.unit || '')}`;
-const fmtAmt = (a, s) => `${fmtNum(a)} ${s.unit}`;
+const fmtAmt = (a, s) => `${fmtNum(a)} ${s ? s.unit : ''}`.trim();
 
 /* ---------- crypto ---------- */
 const ITER = 310000;
@@ -461,7 +505,7 @@ function cCheckin(c) {
 }
 function cSub(s) {
   if (!isObj(s)) return null;
-  return { id: cId(s.id), name: cStr(s.name, 80) || 'Unnamed', aka: cStr(s.aka, 120), unit: cStr(s.unit, 20) || 'mg', dose: Math.max(0, cNum(s.dose, 1)), ref: Math.max(0, cNum(s.ref, 1)), onset: Math.max(0, cNum(s.onset, 30)), tmax: Math.max(1, cNum(s.tmax, 60)), half: Math.max(0.05, cNum(s.half, 4)), dur: Math.max(0.1, cNum(s.dur, 6)), maxSingle: Math.max(0, cNum(s.maxSingle)), maxDaily: Math.max(0, cNum(s.maxDaily)), interval: Math.max(0, cNum(s.interval)), tags: cList(s.tags, t => cStr(t, 40).toLowerCase() || null, 20), color: cColor(s.color), notes: cStr(s.notes, 1000), pinned: s.pinned === true, archived: s.archived === true };
+  return { id: cId(s.id), name: cStr(s.name, 80) || 'Unnamed', aka: cStr(s.aka, 120), unit: cStr(s.unit, 20) || 'mg', dose: Math.max(0, cNum(s.dose, 1)), ref: Math.max(0, cNum(s.ref, 1)), onset: Math.max(0, cNum(s.onset, 30)), tmax: Math.max(1, cNum(s.tmax, 60)), half: Math.max(0.05, cNum(s.half, 4)), dur: Math.max(0.1, cNum(s.dur, 6)), maxSingle: Math.max(0, cNum(s.maxSingle)), maxDaily: Math.max(0, cNum(s.maxDaily)), interval: Math.max(0, cNum(s.interval)), strongAt: Math.max(0, cNum(s.strongAt)), heavyAt: Math.max(0, cNum(s.heavyAt)), tags: cList(s.tags, t => cStr(t, 40).toLowerCase() || null, 20), color: cColor(s.color), notes: cStr(s.notes, 1000), pinned: s.pinned === true, archived: s.archived === true };
 }
 const cRule = r => isObj(r) && cStr(r.a) && cStr(r.b) ? { id: cId(r.id), a: cStr(r.a, 40).toLowerCase(), b: cStr(r.b, 40).toLowerCase(), level: r.level === 'danger' ? 'danger' : 'warn', msg: cStr(r.msg, 500) } : null;
 const cMetric = m => isObj(m) ? { id: cId(m.id), name: cStr(m.name, 60) || 'Rating', type: m.type === 'number' ? 'number' : 'scale', unit: cStr(m.unit, 20) } : null;
@@ -470,7 +514,7 @@ function cMeta(m) {
   const def = defaultMeta(); if (!isObj(m)) return def;
   const st = isObj(m.settings) ? m.settings : {};
   return {
-    v: 1,
+    v: Math.max(1, Math.round(cNum(m.v, 1))),
     substances: Array.isArray(m.substances) ? cList(m.substances, cSub) : def.substances,
     rules: Array.isArray(m.rules) ? cList(m.rules, cRule) : def.rules,
     metrics: Array.isArray(m.metrics) ? cList(m.metrics, cMetric) : def.metrics,
@@ -672,6 +716,21 @@ function safetyCheck(c, excludeId) {
     const last = lastBefore(s.id, c.t, excludeId);
     if (last && c.t - last.t < s.interval * HOUR) out.push({ level: 'warn', title: 'Sooner than your minimum gap', msg: `Only ${fmtDur((c.t - last.t) / MIN)} since your last ${s.name}. Your minimum gap is ${fmtDur(s.interval * 60)}, so the earliest next dose is ${fmtTime(last.t + s.interval * HOUR)}.` });
   }
+  if (s.heavyAt > 0 && c.amt >= s.heavyAt) out.push({ level: 'danger', title: 'Heavy dose', msg: `${fmtAmt(c.amt, s)} is in the heavy range for ${s.name} (from ${fmtAmt(s.heavyAt, s)}). Have a sober sitter with you, and know the experience can be overwhelming.` });
+  else if (s.strongAt > 0 && c.amt >= s.strongAt) out.push({ level: 'warn', title: 'Strong dose', msg: `${fmtAmt(c.amt, s)} is in the strong range for ${s.name} (from ${fmtAmt(s.strongAt, s)}). Consider less, especially with a new batch, and have a sober sitter.` });
+  if (hasTag(s, 'psychedelic')) {
+    const prev = S.doses.filter(d => d.id !== excludeId && d.t < c.t && d.t > c.t - 14 * DAY && hasTag(sub(d.sid) || {}, 'psychedelic')).sort((a, b) => b.t - a.t)[0];
+    if (prev) {
+      const ago = c.t - prev.t, ps = sub(prev.sid);
+      if (ago < 12 * HOUR) out.push({ level: 'warn', title: 'Redosing during a trip', msg: `${ps.name} ${fmtDur(ago / MIN)} ago. Tolerance builds within hours, so another dose often adds little effect but makes the experience much longer.` });
+      else out.push({ level: 'warn', title: 'Tolerance from a recent dose', msg: `${ps.name} ${fmtDur(ago / MIN)} ago. LSD and psilocybin share tolerance for about one to two weeks, so the same dose feels weaker. Taking more to make up for it raises the risk of an overwhelming experience.` });
+    }
+  }
+  if (hasTag(s, 'dissociative')) {
+    const days = new Set([new Date(c.t).toDateString()]);
+    S.doses.forEach(d => { if (d.id !== excludeId && d.t <= c.t && d.t > c.t - 7 * DAY && hasTag(sub(d.sid) || {}, 'dissociative')) days.add(new Date(d.t).toDateString()); });
+    if (days.size >= 3) out.push({ level: 'warn', title: 'Frequent ketamine use', msg: `This would be ${days.size} days of use in the past week. Frequent ketamine use is linked to serious bladder damage and dependence. Spacing it out helps.` });
+  }
   const activeSubs = new Map([[s.id, s]]);
   S.doses.forEach(d => { if (d.id === excludeId) return; const x = sub(d.sid); if (x && inEffect(d, x, c.t)) activeSubs.set(x.id, x); });
   out.push(...ruleHits([...activeSubs.values()], s.id));
@@ -689,6 +748,7 @@ const alertHTML = a => `<div class="alert ${a.level === 'danger' ? 'danger' : a.
 /* ---------- render shell ---------- */
 const TABS = [['now', 'Now'], ['journal', 'Journal'], ['insights', 'Insights'], ['library', 'Library'], ['settings', 'Settings']];
 function showMain() {
+  if (upgradeMeta(S.meta)) { persist('meta'); setTimeout(() => toast('Added harm-reduction entries to your Library'), 400); }
   $('#lock').hidden = true; $('#main').hidden = false;
   $('#tabs').innerHTML = TABS.map(([k, l]) => `<button data-act="tab" data-v="${k}" class="${view === k ? 'sel' : ''}" aria-label="${l}">${ico(k)}<span>${l}</span></button>`).join('');
   render();
@@ -1117,13 +1177,14 @@ function openSub(id, returnTo) {
   const used = id && S.doses.some(d => d.sid === id);
   openSheet(id ? `Edit ${s.name}` : 'New substance', `
     <div class="field"><label for="s_name">Name</label><input id="s_name" type="text" value="${esc(s.name)}" placeholder="e.g. Cetirizine, Matcha, Magnesium"></div>
-    <div class="grid2"><div class="field"><label for="s_aka">Also known as</label><input id="s_aka" type="text" value="${esc(s.aka)}" placeholder="Brand names"></div><div class="field"><label for="s_unit">Unit</label><input id="s_unit" type="text" list="unitList" value="${esc(s.unit)}"><datalist id="unitList">${['mg', 'mcg', 'g', 'ml', 'IU', 'drinks', 'cups', 'puffs', 'tablets'].map(u => `<option value="${u}">`).join('')}</datalist></div></div>
+    <div class="grid2"><div class="field"><label for="s_aka">Also known as</label><input id="s_aka" type="text" value="${esc(s.aka)}" placeholder="Brand names"></div><div class="field"><label for="s_unit">Unit</label><input id="s_unit" type="text" list="unitList" value="${esc(s.unit)}"><datalist id="unitList">${['mg', 'µg', 'g', 'ml', 'IU', 'hits', 'drinks', 'cups', 'puffs', 'tablets'].map(u => `<option value="${u}">`).join('')}</datalist></div></div>
     <div class="grid2">${n('s_dose', 'Usual dose', s.dose)}${n('s_ref', 'Reference dose', s.ref, 'The curve shows 100% at this dose’s peak.')}</div>
     <div class="field"><span class="lbl">Curve preview</span><div id="s_preview">${curvePreview(s)}</div></div>
     <div class="grid2">${n('s_onset', 'Onset (minutes)', s.onset)}${n('s_tmax', 'Time to peak (minutes)', s.tmax)}${n('s_half', 'Half-life (hours)', s.half)}${n('s_dur', 'Noticeable for (hours)', s.dur)}</div>
     <h3 style="margin-top:6px">Safety limits</h3>
     <div class="grid3">${n('s_maxSingle', 'Max per dose', s.maxSingle)}${n('s_maxDaily', 'Max per 24 h', s.maxDaily)}${n('s_interval', 'Min gap (h)', s.interval)}</div>
-    <p class="hint muted" style="font-size:.8rem">Use 0 for no limit. Follow the label or your prescriber’s instructions when they’re stricter.</p>
+    <div class="grid2">${n('s_strong', 'Strong dose from', s.strongAt)}${n('s_heavy', 'Heavy dose from', s.heavyAt)}</div>
+    <p class="hint muted" style="font-size:.8rem">Use 0 for no limit. Strong and heavy thresholds give a caution and a high warning when you log that much. Follow the label or your prescriber’s instructions when they’re stricter.</p>
     <div class="field"><label for="s_tags">Tags</label><input id="s_tags" type="text" value="${esc((s.tags || []).join(', '))}" placeholder="stimulant, sedating, nsaid…"><span class="hint">Comma separated. Used by combination warnings. Known tags: ${esc(knownTags().join(', '))}.</span></div>
     <div class="field"><span class="lbl">Color</span><div class="swatches">${COLORS.map(c => `<label><input type="radio" name="s_color" value="${c}" ${c === s.color ? 'checked' : ''} aria-label="Color ${c}"><span style="--c:${c}"></span></label>`).join('')}</div></div>
     <div class="field"><label for="s_notes">Notes</label><textarea id="s_notes">${esc(s.notes)}</textarea></div>
@@ -1138,7 +1199,7 @@ function readSub() {
     name: $('#s_name').value.trim(), aka: $('#s_aka').value.trim(), unit: $('#s_unit').value.trim() || 'mg',
     dose: num($('#s_dose').value), ref: num($('#s_ref').value) || num($('#s_dose').value) || 1,
     onset: num($('#s_onset').value), tmax: Math.max(1, num($('#s_tmax').value)), half: Math.max(0.05, num($('#s_half').value)), dur: Math.max(0.1, num($('#s_dur').value)),
-    maxSingle: num($('#s_maxSingle').value), maxDaily: num($('#s_maxDaily').value), interval: num($('#s_interval').value),
+    maxSingle: num($('#s_maxSingle').value), maxDaily: num($('#s_maxDaily').value), interval: num($('#s_interval').value), strongAt: num($('#s_strong').value), heavyAt: num($('#s_heavy').value),
     tags: $('#s_tags').value.split(',').map(t => t.trim().toLowerCase()).filter(Boolean),
     color: ($('input[name=s_color]:checked') || {}).value || COLORS[0], notes: $('#s_notes').value.trim(), pinned: $('#s_pinned').checked
   };
@@ -1189,19 +1250,35 @@ function openField(id) {
   `, { type: 'field', id });
 }
 
+function hrSection(open) {
+  const tips = [
+    ['Know your substance', 'Test with a reagent kit, and use fentanyl test strips on any powder. Blotter sold as LSD can be an NBOMe, and mushroom potency can vary 10× between batches.'],
+    ['Start low, go slow', 'Take less than you think with anything new, and wait for the full onset before deciding on more. Edibles can take up to 2 hours.'],
+    ['Set, setting and a sitter', 'Choose a safe, familiar place, with a sober person you trust nearby. Don’t drive or swim.'],
+    ['Ketamine', 'No food for 1.5 hours before. Sit or lie down, never mix with alcohol or other depressants, and don’t use alone.'],
+    ['If someone won’t wake up', 'Roll them onto their side (recovery position) so they can’t choke, stay with them, and call emergency services.'],
+    ['A hard trip', 'Move somewhere calm, breathe slowly, and remind yourself it will pass. It helps to talk to someone.']
+  ];
+  return `<details class="card section hr" ${open ? 'open' : ''}><summary><b>Harm reduction</b> <small class="muted">from Erowid and TripSit guidance</small></summary>
+    <div class="hr-tips">${tips.map(([h, t]) => `<div><b>${h}.</b> ${t}</div>`).join('')}</div>
+    <div class="card section" style="background:var(--surface-2)"><small>Fireside Project psychedelic peer support · call or text · daily 11 am–11 pm Pacific</small><div class="phone">623-473-7433</div><small>(62-FIRESIDE)</small><div class="btn-row"><a class="btn btn-primary" href="tel:6234737433">Call</a><button class="btn" data-act="copy" data-v="623-473-7433">Copy number</button></div></div>
+  </details>`;
+}
 function openEmergency() {
   const t = Date.now();
   const recent = S.doses.filter(d => d.t > t - DAY && d.t <= t + 5 * MIN).sort((a, b) => b.t - a.t);
   const totals = {}; recent.forEach(d => totals[d.sid] = (totals[d.sid] || 0) + d.amt);
   const alerts = nowAlerts();
-  const summary = recent.map(d => { const s = sub(d.sid); return `${fmtTime(d.t)}  ${s?.name}  ${fmtAmt(d.amt, s)}`; }).join('\n');
+  const summary = recent.map(d => { const s = sub(d.sid); return `${fmtTime(d.t)}  ${(s?.name || 'Unknown substance')}  ${fmtAmt(d.amt, s)}`; }).join('\n');
+  const hrRecent = recent.some(d => { const s = sub(d.sid); return s && HR_TAGS.some(tg => hasTag(s, tg)); });
   openSheet('Safety & emergency', `
     <div class="alert danger">${ico('warn')}<div><b>If someone may have taken too much</b>Call your local emergency number (911 in the US) for trouble breathing, seizures, chest pain, collapse or unresponsiveness.</div></div>
     <div class="card section"><small>US Poison Help, free, 24/7</small><div class="phone">1-800-222-1222</div><div class="btn-row"><a class="btn btn-primary" href="tel:18002221222">Call</a><button class="btn" data-act="copy" data-v="1-800-222-1222">Copy number</button></div><small>Outside the US, use your local poison center or emergency number.</small></div>
     ${alerts.length ? `<div class="section"><h3>Active warnings</h3>${alerts.map(alertHTML).join('')}</div>` : ''}
+    ${hrSection(hrRecent)}
     <div class="section"><div class="section-head"><h3>Taken in the last 24 hours</h3>${recent.length ? '<button class="btn btn-ghost" data-act="copySummary">Copy list</button>' : ''}</div>
-      ${recent.length ? `<div class="list">${recent.map(d => { const s = sub(d.sid); return `<div class="row"><span class="time">${fmtTime(d.t)}</span><span class="dot" style="--c:${esc(s?.color)}"></span><span class="grow"><b>${esc(s?.name)} · ${esc(fmtAmt(d.amt, s))}</b></span></div>`; }).join('')}</div>
-      <div class="card"><div class="kv">${Object.entries(totals).map(([sid, v]) => { const s = sub(sid); return `<span>${esc(s?.name)}</span><b>${esc(fmtAmt(v, s))}</b><small>${s?.maxDaily > 0 ? `limit ${esc(fmtAmt(s.maxDaily, s))}` : ''}</small>`; }).join('')}</div></div>` : '<p class="muted">Nothing logged in the last 24 hours.</p>'}
+      ${recent.length ? `<div class="list">${recent.map(d => { const s = sub(d.sid); return `<div class="row"><span class="time">${fmtTime(d.t)}</span><span class="dot" style="--c:${esc(s?.color)}"></span><span class="grow"><b>${esc((s?.name || 'Unknown substance'))} · ${esc(fmtAmt(d.amt, s))}</b></span></div>`; }).join('')}</div>
+      <div class="card"><div class="kv">${Object.entries(totals).map(([sid, v]) => { const s = sub(sid); return `<span>${esc((s?.name || 'Unknown substance'))}</span><b>${esc(fmtAmt(v, s))}</b><small>${s?.maxDaily > 0 ? `limit ${esc(fmtAmt(s.maxDaily, s))}` : ''}</small>`; }).join('')}</div></div>` : '<p class="muted">Nothing logged in the last 24 hours.</p>'}
       <textarea id="summaryText" hidden>${esc(summary)}</textarea>
     </div>
     <div class="field"><label for="e_notes">Emergency notes (allergies, conditions, prescriptions, who to call)</label><textarea id="e_notes" placeholder="Allergic to penicillin. Takes sertraline 50 mg daily.">${esc(S.meta.emergency.notes)}</textarea><span class="hint">Stays encrypted with the rest of your journal.</span></div>
