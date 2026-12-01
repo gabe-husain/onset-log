@@ -31,6 +31,28 @@ Your journal never leaves your device. The design makes leaks structurally impos
 
 There's no passcode by default, so your history and the emergency screen open instantly. Your phone's lock screen protects it, and you can add a passcode in Settings. A forgotten passcode can't be recovered.
 
+## Verify it yourself
+
+[![Live site matches source](https://github.com/gabe-husain/onset-log/actions/workflows/verify.yml/badge.svg)](https://github.com/gabe-husain/onset-log/actions/workflows/verify.yml)
+
+You don't have to trust that the site runs this code. Three independent ways to check:
+
+1. **In the app.** Settings → About shows the commit you're running (linked to GitHub), a fingerprint of the build, and whether every file the app loaded matches that build's record.
+2. **GitHub's public check.** On every push, GitHub builds the app on its own servers, publishes a [signed build attestation](https://github.com/gabe-husain/onset-log/attestations) for every file, and then checks that onset-log.vercel.app serves exactly those files. It re-checks daily. The badge above shows the latest result, and each run's summary lists every file's SHA-256 and the fingerprint the app shows.
+3. **On your own computer.** Download a file from the live site and check GitHub's signature on it, or rebuild and compare everything:
+
+   ```sh
+   curl -sO https://onset-log.vercel.app/app.js
+   gh attestation verify app.js --repo gabe-husain/onset-log
+   ```
+
+   ```sh
+   git clone https://github.com/gabe-husain/onset-log && cd onset-log
+   sh verify.sh
+   ```
+
+The build is deterministic, so the same commit always produces byte-identical files. A web app still loads its code from the server each time it opens online, so these checks show what the site serves; they're how a change would get noticed, not a lock that prevents one.
+
 ## Not medical advice
 
 Curves are estimates from typical published values and your own adjustments, not measurements. The combination rules are a starting point, not a complete interaction list. Ask a pharmacist or doctor about doses and combinations.

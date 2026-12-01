@@ -1,0 +1,55 @@
+name: Build record and live check
+
+# On every push: build the app on GitHub's servers, publish a signed build attestation for every file,
+# then check that onset-log.vercel.app serves exactly those files. Also re-checks the live site daily.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-record:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: sh build.sh
+      - name: Record fingerprints
+        run: |
+          cd dist
+          sha256sum $(ls | LC_ALL=C sort) | tee ../SHA256SUMS
+          {
+            echo "### Build record for commit \`$GITHUB_SHA\`"
+            echo
+            echo "Fingerprint shown in the app: \`$(grep -o '"fingerprint": "[0-9a-f]*"' build.json | cut -d'"' -f4 | cut -c1-16 | sed 's/.\{4\}/& /g')\`"
+            echo
+            echo '```'
+            cat ../SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish signed build attestation
+        if: github.event_name == 'push'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: "dist/*"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-record-${{ github.sha }}
+          path: SHA256SUMS
+
+  live-check:
+    needs: build-record
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare the live site with this commit
+        run: sh verify.sh --wait

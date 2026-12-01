@@ -79,7 +79,7 @@ JSON
 # (3 s limit) and from cache when offline. Requests to other origins are never touched.
 cat > "$OUT/sw.js" <<JS
 const CACHE = 'onset-$VERSION';
-const SHELL = ['index.html', 'app.js', 'register-sw.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'favicon-32.png'];
+const SHELL = ['index.html', 'app.js', 'build.json', 'register-sw.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('onset-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
@@ -100,4 +100,20 @@ self.addEventListener('fetch', e => {
 });
 JS
 
-echo "built $OUT/ (version $VERSION)"
+# Build record: the commit this was built from and a SHA-256 for every file, plus one combined fingerprint.
+# The app shows these in Settings, and verify.sh / the GitHub workflow compare them with the live site.
+COMMIT="${VERCEL_GIT_COMMIT_SHA:-${GITHUB_SHA:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}}"
+sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+(
+  cd "$OUT"
+  FILES=$(ls | grep -v '^build\.json$' | LC_ALL=C sort)
+  SUMS=$(sha256 $FILES)
+  FP=$(printf '%s\n' "$SUMS" | sha256 | cut -d' ' -f1)
+  {
+    printf '{\n  "app": "onset-log",\n  "repo": "gabe-husain/onset-log",\n  "commit": "%s",\n  "fingerprint": "%s",\n  "files": {\n' "$COMMIT" "$FP"
+    printf '%s\n' "$SUMS" | awk '{ if (n++) printf(",\n"); printf("    \"%s\": \"%s\"", $2, $1) } END { printf("\n") }'
+    printf '  }\n}\n'
+  } > build.json
+)
+
+echo "built $OUT/ (version $VERSION, commit $(echo "$COMMIT" | cut -c1-7))"

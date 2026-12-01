@@ -35,6 +35,7 @@ p{margin:0}
 small,.muted{color:var(--muted)}
 .num{font-variant-numeric:tabular-nums}
 button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--accent);text-underline-offset:2px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 
@@ -593,7 +594,9 @@ function showWelcomeLocal() {
     <label class="check"><input type="checkbox" id="ex" checked><span>Add a few example entries so you can see how it works. You can remove them in one tap.</span></label>
     <button class="btn btn-primary btn-block" data-act="startLocal">Get started</button>
     <button class="btn btn-ghost" data-act="setupWithPass">Use a passcode instead</button>
-  </div>`);
+  </div>
+  <p class="muted" id="welcomeVersion" style="font-size:.8rem;text-align:center"></p>`);
+  fillWelcomeVersion();
 }
 function showSetup(forcePass) {
   if (!forcePass && store.kind !== 'cloud') return showWelcomeLocal();
@@ -767,6 +770,7 @@ function render() {
   $('#view').innerHTML = `<div class="wrap">${fn()}</div>`;
   if (view === 'now') wireChart('sysChart');
   if (view === 'insights') wireChart('insChart');
+  if (view === 'settings') fillVersionBox();
 }
 
 /* ---------- NOW ---------- */
@@ -1059,6 +1063,7 @@ function renderSettings() {
         ${S.doses.some(d => d.example) || S.checkins.some(c => c.example) ? '<button class="btn btn-quiet" data-act="clearExamples">Remove example entries</button>' : ''}
         <button class="btn" style="color:var(--danger)" data-act="wipe">Erase everything</button>
       </div></section>
+    <section class="section"><h3>About</h3><div class="card section" id="versionBox"><h2>This version</h2><p class="muted">Checking…</p></div></section>
     <p class="disclaimer">Onset Log is a personal record. Curves are estimates and the safety checks only know what you’ve entered. It is not medical advice.</p>
   </div>`;
 }
@@ -1410,6 +1415,56 @@ async function doWipe() {
   try { const docs = await store.all(); for (const k of Object.keys(docs)) await store.del(k); try { await idbDo('readwrite', s => s.delete('device')); } catch { } }
   catch { return toast('Couldn’t erase. Check your connection and try again.'); }
   S = null; key = null; vault = null; closeSheet(); showSetup(); toast('Erased');
+}
+
+/* ---------- this version: which commit is running, and do the loaded files match its build record ---------- */
+const REPO_URL = 'https://github.com/gabe-husain/onset-log';
+let buildInfoPromise = null;
+function buildInfo() {
+  if (!buildInfoPromise) buildInfoPromise = (async () => {
+    try {
+      const r = await fetch('build.json', { cache: 'no-cache' }); if (!r.ok) return null;
+      const j = await r.json();
+      if (!isObj(j) || !isObj(j.files) || !/^[0-9a-f]{64}$/.test(j.fingerprint || '')) return null;
+      return { commit: /^[0-9a-f]{7,40}$/.test(j.commit || '') ? j.commit : '', fingerprint: j.fingerprint, files: j.files };
+    } catch { return null; }
+  })();
+  return buildInfoPromise;
+}
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+async function checkLoadedFiles(info) {
+  const out = [];
+  for (const [name, expected] of Object.entries(info.files)) {
+    if (!/^[A-Za-z0-9._-]+$/.test(name)) continue;
+    try { const r = await fetch(name); const got = hex(await crypto.subtle.digest('SHA-256', await r.arrayBuffer())); out.push({ name, ok: got === expected }); }
+    catch { out.push({ name, ok: false }); }
+  }
+  return out;
+}
+const fpShort = fp => fp.slice(0, 16).replace(/(.{4})(?=.)/g, '$1 ');
+async function fillWelcomeVersion() {
+  const el = $('#welcomeVersion'); if (!el) return;
+  const info = await buildInfo();
+  el.innerHTML = `Open source: <a href="${REPO_URL}" target="_blank" rel="noopener noreferrer">github.com/gabe-husain/onset-log</a>` + (info && info.commit ? ` · version <a href="${REPO_URL}/commit/${esc(info.commit)}" target="_blank" rel="noopener noreferrer">${esc(info.commit.slice(0, 7))}</a>` : '');
+}
+async function fillVersionBox() {
+  const box = $('#versionBox'); if (!box) return;
+  const info = await buildInfo();
+  if (!$('#versionBox')) return;
+  if (!info) { box.innerHTML = `<h2>This version</h2><p class="muted" style="font-size:.86rem">Version details and the build check are in the installed app at onset-log.vercel.app. The source is at <a href="${REPO_URL}" target="_blank" rel="noopener noreferrer">github.com/gabe-husain/onset-log</a>.</p>`; return; }
+  const c = info.commit;
+  box.innerHTML = `<h2>This version</h2>
+    <div class="kv" style="grid-template-columns:auto 1fr">
+      <span class="muted">Source</span><span>${c ? `<a href="${REPO_URL}/commit/${esc(c)}" target="_blank" rel="noopener noreferrer">commit ${esc(c.slice(0, 7))}</a> on GitHub` : `<a href="${REPO_URL}" target="_blank" rel="noopener noreferrer">GitHub</a> (commit not recorded)`}</span>
+      <span class="muted">Fingerprint</span><span class="num" style="font-family:var(--f-mono);font-size:.85rem">${fpShort(info.fingerprint)}</span>
+      <span class="muted">Files</span><span id="versionCheck">Checking…</span>
+    </div>
+    <p class="muted" style="font-size:.82rem">Every version is built from public code. GitHub rebuilds each one, publishes a signed record of its fingerprints, and checks daily that this site serves exactly that code. <a href="${REPO_URL}/actions/workflows/verify.yml" target="_blank" rel="noopener noreferrer">See the checks</a> · <a href="${REPO_URL}#verify-it-yourself" target="_blank" rel="noopener noreferrer">Verify it yourself</a></p>`;
+  const res = await checkLoadedFiles(info), bad = res.filter(r => !r.ok), out = $('#versionCheck');
+  if (!out) return;
+  if (!res.length) out.textContent = 'No files to check';
+  else if (!bad.length) { out.innerHTML = `<b style="color:var(--ok)">All ${res.length} match this version’s record</b>`; }
+  else { out.innerHTML = `<b style="color:var(--danger)">${bad.length} of ${res.length} don’t match:</b> ${esc(bad.map(b => b.name).join(', '))}. Reload the app; if it persists, don’t trust this copy.`; }
 }
 
 /* ---------- actions ---------- */
