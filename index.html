@@ -1,0 +1,1363 @@
+<title>Onset Log</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: single mobile column (max 640px), sticky header, fixed bottom tab bar, bottom sheets for every form. */
+:root{
+  --bg:#EDF0F5; --surface:#FFFFFF; --surface-2:#F5F7FA; --ink:#131A2A; --muted:#5D6678; --line:#DCE1E9;
+  --accent:#2C4CD3; --accent-ink:#FFFFFF; --accent-soft:#E2E8FF;
+  --ok:#1B8256; --ok-soft:#DCF2E6; --warn:#A46100; --warn-soft:#FFF0D4; --danger:#C22D39; --danger-soft:#FDE2E4;
+  --grid:rgba(19,26,42,.07); --shadow:0 1px 2px rgba(19,26,42,.05),0 6px 20px rgba(19,26,42,.06);
+  --f-display:ui-rounded,"SF Pro Rounded","Nunito","Varela Round",system-ui,sans-serif;
+  --f-body:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  --f-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --r:14px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0C1018; --surface:#151B27; --surface-2:#1B2231; --ink:#E6EAF2; --muted:#98A1B3; --line:#283043;
+  --accent:#8199FF; --accent-ink:#0C1018; --accent-soft:#1F2948;
+  --ok:#4CC28A; --ok-soft:#12291F; --warn:#F2AA3C; --warn-soft:#2F230E; --danger:#FF6A75; --danger-soft:#371419;
+  --grid:rgba(230,234,242,.07); --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0C1018; --surface:#151B27; --surface-2:#1B2231; --ink:#E6EAF2; --muted:#98A1B3; --line:#283043;
+  --accent:#8199FF; --accent-ink:#0C1018; --accent-soft:#1F2948;
+  --ok:#4CC28A; --ok-soft:#12291F; --warn:#F2AA3C; --warn-soft:#2F230E; --danger:#FF6A75; --danger-soft:#371419;
+  --grid:rgba(230,234,242,.07); --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25); color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+body.noscroll{overflow:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1{font-size:1.75rem;font-weight:700}
+h2{font-size:1.05rem;font-weight:700}
+h3{font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+p{margin:0}
+small,.muted{color:var(--muted)}
+.num{font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#main{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);padding-block:14px 10px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.top .sub{color:var(--muted);font-size:.85rem;margin-top:2px}
+.top-actions{display:flex;gap:6px}
+.icon-btn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;color:var(--ink)}
+.icon-btn svg{width:20px;height:20px}
+.icon-btn.on{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.view{display:flex;flex-direction:column;gap:18px;padding-block:4px 24px}
+.section{display:flex;flex-direction:column;gap:10px}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.save-state{font-size:.75rem;color:var(--muted);display:flex;align-items:center;gap:6px}
+.save-state::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.save-state.saving::before{background:var(--warn)}
+.save-state.error::before{background:var(--danger)}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:600}
+.btn svg{width:18px;height:18px}
+.btn-primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn-danger{background:var(--danger);color:#fff;border-color:transparent}
+.btn-ghost{background:transparent;border-color:transparent;color:var(--accent);padding:0 8px}
+.btn-quiet{background:var(--surface-2)}
+.btn-block{width:100%}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chip{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:.88rem;font-weight:600;white-space:nowrap}
+.chip.sel{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c,var(--muted));flex:none}
+.tag{display:inline-block;font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.tag.ex{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+
+/* alerts */
+.alert{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--warn-soft);color:var(--ink);font-size:.9rem}
+.alert svg{width:18px;height:18px;flex:none;margin-top:2px;color:var(--warn)}
+.alert.danger{background:var(--danger-soft)}
+.alert.danger svg{color:var(--danger)}
+.alert.info{background:var(--accent-soft)}
+.alert.info svg{color:var(--accent)}
+.alert b{display:block;margin-bottom:2px}
+
+/* chart */
+.chart{width:100%;height:auto;display:block;touch-action:pan-y;user-select:none}
+.chart text{fill:var(--muted);font-size:11px;font-family:var(--f-body)}
+.chart .grid{stroke:var(--grid);stroke-width:1}
+.chart .axis{stroke:var(--line);stroke-width:1}
+.chart .nowline{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:3 3;opacity:.55}
+.chart .scrub{stroke:var(--accent);stroke-width:1.2}
+.readout{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.82rem;margin-top:8px;min-height:20px}
+.readout span{display:inline-flex;align-items:center;gap:6px}
+.readout .when{color:var(--muted);font-weight:600}
+.seg-ctl{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:2px}
+.seg-ctl button{border:0;background:transparent;padding:4px 10px;border-radius:8px;font-size:.8rem;font-weight:600;color:var(--muted)}
+.seg-ctl button.sel{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+
+/* dose cards */
+.dose{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:12px}
+.dose-head{display:flex;align-items:center;gap:10px}
+.dose-head .dot{width:12px;height:12px}
+.dose-title{flex:1;min-width:0}
+.dose-title b{font-family:var(--f-display);font-size:1.05rem}
+.dose-title span{display:block;color:var(--muted);font-size:.84rem}
+.pill{font-size:.75rem;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.pill.kick{background:var(--accent-soft);color:var(--accent)}
+.pill.rise{background:var(--accent-soft);color:var(--accent)}
+.pill.peak{background:var(--ok-soft);color:var(--ok)}
+.pill.active{background:var(--ok-soft);color:var(--ok)}
+.pill.wear{background:var(--warn-soft);color:var(--warn)}
+.track{position:relative;height:10px;border-radius:6px;background:var(--surface-2);display:flex;overflow:visible}
+.track .seg{display:block;height:100%}
+.track .seg:first-child{border-radius:6px 0 0 6px}
+.track .seg:last-of-type{border-radius:0 6px 6px 0}
+.track .s1{background:color-mix(in srgb,var(--c) 22%,transparent)}
+.track .s2{background:color-mix(in srgb,var(--c) 55%,transparent)}
+.track .s3{background:var(--c)}
+.track .s4{background:color-mix(in srgb,var(--c) 38%,transparent)}
+.track .nowmark{position:absolute;top:-5px;width:3px;height:20px;border-radius:2px;background:var(--ink);transform:translateX(-1px)}
+.track .umark{position:absolute;top:13px;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:6px solid var(--ink);transform:translateX(-5px);opacity:.7}
+.times{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:.78rem;margin-top:4px}
+.times div{display:flex;flex-direction:column}
+.times small{font-size:.68rem;text-transform:uppercase;letter-spacing:.06em}
+.times b{font-variant-numeric:tabular-nums;font-weight:600}
+.times .past{opacity:.45}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 12px}
+.stat small{display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.06em}
+.stat b{font-variant-numeric:tabular-nums;font-size:.98rem}
+.stat b.over{color:var(--danger)}
+.stat b.soon{color:var(--warn)}
+.mark-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mark-row button{min-height:38px;border-radius:10px;border:1px dashed var(--line);background:transparent;font-size:.84rem;font-weight:600;color:var(--muted)}
+.mark-row button.set{border-style:solid;border-color:transparent;background:var(--surface-2);color:var(--ink)}
+
+.empty{text-align:center;padding:26px 16px;color:var(--muted);display:flex;flex-direction:column;gap:10px;align-items:center}
+.empty svg{width:42px;height:42px;color:var(--line)}
+
+/* lists */
+.list{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px;border:0;border-top:1px solid var(--line);background:transparent;width:100%;text-align:left}
+.row:first-child{border-top:0}
+.row .grow{flex:1;min-width:0}
+.row .grow b{display:block;font-weight:600}
+.row .grow small{display:block;overflow:hidden;text-overflow:ellipsis}
+.row .time{font-variant-numeric:tabular-nums;color:var(--muted);font-size:.85rem;width:62px;flex:none}
+.row .chev{color:var(--muted)}
+.row .flag{color:var(--danger);width:16px;height:16px;flex:none}
+.day-group{display:flex;flex-direction:column;gap:8px}
+
+/* tabbar */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:25;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.tabbar nav{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+.tabbar button{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;font-size:.7rem;font-weight:600;color:var(--muted)}
+.tabbar button svg{width:22px;height:22px}
+.tabbar button.sel{color:var(--accent)}
+
+/* sheet */
+.sheet{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;background:rgba(8,12,20,.45)}
+.sheet-panel{background:var(--surface);width:100%;max-width:600px;max-height:92%;overflow:auto;border-radius:20px 20px 0 0;padding:0 max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));overscroll-behavior:contain}
+@media (min-width:700px){.sheet{align-items:center}.sheet-panel{border-radius:20px;max-height:86%}}
+.sheet-head{position:sticky;top:0;background:var(--surface);display:flex;align-items:center;justify-content:space-between;padding-block:16px 10px;z-index:2}
+.sheet-body{display:flex;flex-direction:column;gap:14px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field>label,.field>.lbl{font-size:.8rem;font-weight:600;color:var(--muted)}
+.field .hint{font-size:.78rem;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+input[type=text],input[type=number],input[type=password],input[type=datetime-local],input[type=time],select,textarea{width:100%;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:inherit;font-size:16px}
+textarea{min-height:80px;resize:vertical}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.inline-unit{display:flex;align-items:center;gap:8px}
+.inline-unit span{color:var(--muted);font-weight:600;min-width:2.5em}
+.radio-seg{display:flex;flex-wrap:wrap;gap:6px}
+.radio-seg label{flex:1;min-width:max-content}
+.radio-seg input{position:absolute;opacity:0;pointer-events:none}
+.radio-seg span{display:flex;align-items:center;justify-content:center;min-height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font-size:.86rem;font-weight:600;cursor:pointer}
+.radio-seg input:checked+span{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.radio-seg input:focus-visible+span{outline:2px solid var(--accent)}
+.swatches{display:flex;flex-wrap:wrap;gap:8px}
+.swatches label{position:relative}
+.swatches input{position:absolute;opacity:0}
+.swatches span{display:block;width:30px;height:30px;border-radius:50%;background:var(--c);border:3px solid var(--surface);box-shadow:0 0 0 1px var(--line)}
+.swatches input:checked+span{box-shadow:0 0 0 2px var(--ink)}
+.metric-row{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.metric-row:first-child{border-top:0}
+.metric-row .val{font-variant-numeric:tabular-nums;font-weight:700;min-width:2.2em;text-align:right}
+.metric-row .val.unset{color:var(--muted);font-weight:500}
+.metric-row input[type=range],.metric-row .numwrap{grid-column:1/-1}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:.9rem}
+.check input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--accent);flex:none}
+.safety-list{display:flex;flex-direction:column;gap:8px}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+
+/* lock */
+.lock{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding-block:24px}
+.lock-card{width:100%;max-width:400px;display:flex;flex-direction:column;gap:16px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-mark{width:48px;height:48px;border-radius:14px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
+.brand-mark svg{width:30px;height:30px}
+.lock-card h1{font-size:1.6rem}
+.privacy-points{display:flex;flex-direction:column;gap:10px;font-size:.88rem;color:var(--muted)}
+.privacy-points div{display:flex;gap:10px}
+.privacy-points svg{width:18px;height:18px;flex:none;color:var(--ok);margin-top:1px}
+.err{color:var(--danger);font-size:.86rem;min-height:1.2em}
+
+#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:.88rem;font-weight:600;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100% - 32px)}
+#toast.show{opacity:1}
+.kv{display:grid;grid-template-columns:auto 1fr auto;gap:6px 12px;font-size:.88rem;align-items:baseline}
+.kv .h{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.kv b{font-variant-numeric:tabular-nums}
+.big-num{font-family:var(--f-display);font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums}
+.stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat-grid .card{padding:12px}
+.stat-grid small{font-size:.72rem;display:block}
+.phone{font-family:var(--f-mono);font-size:1.25rem;font-weight:700;user-select:all}
+.disclaimer{font-size:.78rem;color:var(--muted)}
+</style>
+
+<div id="lock" class="lock wrap">
+  <div class="lock-card" id="lockCard">
+    <div class="brand"><div class="brand-mark"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 24c4 0 5-15 9-15s5 11 9 11h6"/></svg></div><div><h1>Onset Log</h1><p class="muted">Opening your journal…</p></div></div>
+  </div>
+</div>
+
+<div id="main" hidden>
+  <div id="view"></div>
+  <div class="tabbar"><nav id="tabs"></nav></div>
+</div>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-head"><h2 id="sheetTitle"></h2><button class="icon-btn" data-act="closeSheet" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="sheet-body" id="sheetBody"></div>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-5);
+const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const num = v => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
+const fmtTime = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const fmtDay = t => {
+  const d = new Date(t), today = new Date(); const y = new Date(); y.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return 'Today';
+  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+};
+function fmtDur(min) { min = Math.round(Math.abs(min)); if (min < 60) return min + 'm'; const h = Math.floor(min / 60), m = min % 60; if (h < 48) return m ? `${h}h ${m}m` : `${h}h`; return Math.round(h / 24) + 'd'; }
+const fmtNum = n => (Math.round(n * 10) / 10).toLocaleString();
+const pad = n => String(n).padStart(2, '0');
+const toLocalInput = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const monthKey = t => { const d = new Date(t); return `m-${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+const ICON = {
+  now: '<path d="M3 17c3 0 4-10 7-10s4 7 7 7h4"/>',
+  journal: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',
+  insights: '<path d="M3 21h18M6 17v-5M11 17V6M16 17v-8M21 17v-3"/>',
+  library: '<path d="M10.5 3.5a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7z"/><path d="M7 7l7 7"/>',
+  settings: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M12 8v5M12 16v.01"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  pulse: '<path d="M3 12h4l2-6 4 12 2-6h6"/>',
+  warn: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
+  check: '<path d="M4 12l5 5L20 6"/>',
+  chev: '<path d="M9 6l6 6-6 6"/>',
+  flag: '<path d="M5 21V4h11l-2 4 2 4H5"/>'
+};
+const ico = (n, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
+
+let toastTimer;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2400); }
+
+/* ---------- reference library (typical adult oral values; editable) ---------- */
+const COLORS = ['#B5651D', '#2F7FD8', '#5A8F3C', '#8A5CC7', '#C2477A', '#D08A12', '#D2462F', '#9E3B5B', '#C8A21A', '#4A5BA8', '#3A9C8F', '#7A6A55'];
+const PRESETS = [
+  { id: 'caffeine', name: 'Caffeine', aka: 'coffee, tea, energy drinks', unit: 'mg', dose: 100, ref: 100, onset: 15, tmax: 45, half: 5, dur: 5, maxSingle: 200, maxDaily: 400, interval: 0, tags: ['stimulant'], color: '#B5651D', pinned: true, notes: 'Roughly 95 mg in a cup of drip coffee, 64 mg in an espresso shot, 47 mg in black tea.' },
+  { id: 'cetirizine', name: 'Cetirizine', aka: 'Zyrtec', unit: 'mg', dose: 10, ref: 10, onset: 30, tmax: 60, half: 8.3, dur: 24, maxSingle: 10, maxDaily: 10, interval: 24, tags: ['antihistamine'], color: '#2F7FD8', pinned: true, notes: 'Can cause drowsiness in some people.' },
+  { id: 'loratadine', name: 'Loratadine', aka: 'Claritin', unit: 'mg', dose: 10, ref: 10, onset: 60, tmax: 90, half: 8, dur: 24, maxSingle: 10, maxDaily: 10, interval: 24, tags: ['antihistamine'], color: '#5A8F3C', notes: '' },
+  { id: 'fexofenadine', name: 'Fexofenadine', aka: 'Allegra', unit: 'mg', dose: 180, ref: 180, onset: 60, tmax: 150, half: 14, dur: 24, maxSingle: 180, maxDaily: 180, interval: 24, tags: ['antihistamine'], color: '#8A5CC7', notes: 'Fruit juice can reduce absorption.' },
+  { id: 'diphenhydramine', name: 'Diphenhydramine', aka: 'Benadryl', unit: 'mg', dose: 25, ref: 25, onset: 30, tmax: 120, half: 8, dur: 6, maxSingle: 50, maxDaily: 300, interval: 4, tags: ['antihistamine', 'sedating'], color: '#C2477A', notes: 'Strongly sedating. Do not drive.' },
+  { id: 'pseudoephedrine', name: 'Pseudoephedrine', aka: 'Sudafed', unit: 'mg', dose: 60, ref: 60, onset: 30, tmax: 120, half: 6, dur: 6, maxSingle: 60, maxDaily: 240, interval: 4, tags: ['stimulant', 'decongestant'], color: '#D08A12', notes: '' },
+  { id: 'ibuprofen', name: 'Ibuprofen', aka: 'Advil, Motrin', unit: 'mg', dose: 200, ref: 400, onset: 30, tmax: 90, half: 2, dur: 6, maxSingle: 400, maxDaily: 1200, interval: 4, tags: ['nsaid'], color: '#D2462F', notes: 'Limits follow the US over-the-counter label. Take with food.' },
+  { id: 'naproxen', name: 'Naproxen', aka: 'Aleve', unit: 'mg', dose: 220, ref: 220, onset: 60, tmax: 120, half: 14, dur: 10, maxSingle: 440, maxDaily: 660, interval: 8, tags: ['nsaid'], color: '#9E3B5B', notes: '' },
+  { id: 'acetaminophen', name: 'Acetaminophen', aka: 'Tylenol, paracetamol', unit: 'mg', dose: 500, ref: 1000, onset: 30, tmax: 60, half: 2.5, dur: 5, maxSingle: 1000, maxDaily: 3000, interval: 6, tags: ['acetaminophen'], color: '#C8A21A', notes: 'Also inside many cold, flu and sleep products. Count every source toward the daily total.' },
+  { id: 'melatonin', name: 'Melatonin', aka: '', unit: 'mg', dose: 3, ref: 3, onset: 30, tmax: 50, half: 0.75, dur: 4, maxSingle: 10, maxDaily: 10, interval: 0, tags: ['sedating'], color: '#4A5BA8', notes: '' },
+  { id: 'theanine', name: 'L-theanine', aka: '', unit: 'mg', dose: 200, ref: 200, onset: 30, tmax: 50, half: 1.2, dur: 4, maxSingle: 0, maxDaily: 0, interval: 0, tags: [], color: '#3A9C8F', notes: '' },
+  { id: 'alcohol', name: 'Alcohol', aka: 'standard drink', unit: 'drinks', dose: 1, ref: 1, onset: 15, tmax: 45, half: 1.5, dur: 2, maxSingle: 0, maxDaily: 0, interval: 0, tags: ['alcohol'], color: '#7A6A55', notes: 'Rough model. The body clears about one standard drink per hour at a fixed rate, which this curve only approximates.' }
+];
+const DEFAULT_RULES = [
+  { a: 'sedating', b: 'alcohol', level: 'danger', msg: 'Alcohol stacks with sedating medicine. Drowsiness and slowed reactions get much stronger. Do not drive.' },
+  { a: 'antihistamine', b: 'alcohol', level: 'warn', msg: 'Antihistamines with alcohol can make you drowsier than either alone.' },
+  { a: 'acetaminophen', b: 'acetaminophen', level: 'danger', msg: 'Two products with acetaminophen are active. This is a common accidental overdose. Check your 24-hour total.' },
+  { a: 'acetaminophen', b: 'alcohol', level: 'warn', msg: 'Acetaminophen with alcohol is harder on the liver.' },
+  { a: 'nsaid', b: 'nsaid', level: 'warn', msg: 'Two NSAIDs at once raise the risk of stomach bleeding and kidney strain without better pain relief.' },
+  { a: 'nsaid', b: 'alcohol', level: 'warn', msg: 'NSAIDs with alcohol raise the risk of stomach bleeding.' },
+  { a: 'sedating', b: 'sedating', level: 'warn', msg: 'More than one sedating substance is active. Drowsiness adds up.' },
+  { a: 'antihistamine', b: 'antihistamine', level: 'warn', msg: 'Two antihistamines are active. They usually are not meant to be combined.' },
+  { a: 'stimulant', b: 'stimulant', level: 'warn', msg: 'Stimulants stack. Watch for a racing heart, jitters and trouble sleeping.' }
+];
+const DEFAULT_METRICS = [
+  { id: 'effect', name: 'Effect strength', type: 'scale' },
+  { id: 'energy', name: 'Energy', type: 'scale' },
+  { id: 'focus', name: 'Focus', type: 'scale' },
+  { id: 'anxiety', name: 'Jitters / anxiety', type: 'scale' },
+  { id: 'sleepy', name: 'Sleepiness', type: 'scale' },
+  { id: 'symptoms', name: 'Allergy symptoms', type: 'scale' },
+  { id: 'hr', name: 'Heart rate', type: 'number', unit: 'bpm' }
+];
+const DEFAULT_FIELDS = [{ id: 'sleep', name: 'Sleep last night', type: 'number', unit: 'h' }];
+const FORMS = ['Tablet', 'Capsule', 'Liquid', 'Chewable', 'Drink', 'Food', 'Spray', 'Other'];
+const STOMACH = [['', 'Not noted'], ['empty', 'Empty stomach'], ['light', 'Light snack'], ['full', 'Full meal']];
+
+function defaultMeta() {
+  return {
+    v: 1,
+    substances: PRESETS.map(p => ({ ...p, tags: [...p.tags], archived: false, pinned: !!p.pinned })),
+    rules: DEFAULT_RULES.map(r => ({ id: uid(), ...r })),
+    metrics: DEFAULT_METRICS.map(m => ({ ...m })),
+    fields: DEFAULT_FIELDS.map(f => ({ ...f })),
+    settings: { autoLock: 5, discreet: false, bedtime: '23:00', span: 18 },
+    emergency: { notes: '' }
+  };
+}
+
+/* ---------- pharmacokinetic model (one-compartment, first-order absorption) ---------- */
+const modelCache = new Map();
+function model(s) {
+  const key = s.tmax + '|' + s.half;
+  if (modelCache.has(key)) return modelCache.get(key);
+  const ke = Math.LN2 / (Math.max(0.05, s.half) * 60);
+  const tm = Math.max(1, s.tmax);
+  const g = k => Math.log(k / ke) / (k - ke);
+  let lo = ke * 1.0001, hi = ke * 20000, ka;
+  if (g(lo) <= tm) ka = lo * 1.05;
+  else { for (let i = 0; i < 90; i++) { const mid = Math.sqrt(lo * hi); if (g(mid) > tm) lo = mid; else hi = mid; } ka = (lo + hi) / 2; }
+  const tp = g(ka);
+  const m = { ke, ka, tp, norm: Math.exp(-ke * tp) - Math.exp(-ka * tp) };
+  modelCache.set(key, m);
+  return m;
+}
+function shape(s, m) { if (m <= 0) return 0; const M = model(s); return Math.max(0, (Math.exp(-M.ke * m) - Math.exp(-M.ka * m)) / M.norm); }
+const refOf = s => s.ref || s.dose || 1;
+function doseLevel(d, s, t) { return (d.amt / refOf(s)) * shape(s, (t - d.t) / MIN); }
+function amountInBody(d, s, t) { const m = (t - d.t) / MIN; if (m <= 0) return 0; const M = model(s); return Math.max(0, d.amt * M.ka / (M.ka - M.ke) * (Math.exp(-M.ke * m) - Math.exp(-M.ka * m))); }
+function marksOf(s) { const end = s.dur * 60; return { onset: s.onset, peak: s.tmax, wear: s.tmax + Math.max(0, end - s.tmax) * 0.6, end }; }
+function phase(s, m) {
+  const k = marksOf(s);
+  if (m < 0) return { key: 'future', label: 'Upcoming' };
+  if (m < k.onset) return { key: 'kick', label: 'Kicking in' };
+  const w = Math.max(15, s.tmax * 0.25);
+  if (m < k.peak - w) return { key: 'rise', label: 'Rising' };
+  if (m <= k.peak + w) return { key: 'peak', label: 'Peak' };
+  if (m < k.wear) return { key: 'active', label: 'Active' };
+  if (m < k.end) return { key: 'wear', label: 'Wearing off' };
+  return { key: 'tail', label: 'Fading' };
+}
+const inEffect = (d, s, t) => { const m = (t - d.t) / MIN; return m >= 0 && m < s.dur * 60; };
+function isShown(d, s, t) { const m = (t - d.t) / MIN; return m >= -5 && m < 48 * 60 && (m < s.dur * 60 || shape(s, m) > 0.12); }
+
+/* ---------- state ---------- */
+let store = null, key = null, vault = null, S = null;
+let view = 'now', journalFilter = 'all', journalSub = '', journalLimit = 120, insightSub = '', insightMetric = 'effect';
+let lastActive = Date.now(), hiddenAt = Date.now(), failCount = 0, lockUntil = 0;
+const sub = id => S.meta.substances.find(s => s.id === id);
+const discreet = () => S?.meta.settings.discreet;
+const nameOf = s => !s ? 'Unknown' : discreet() ? s.name.slice(0, 1) + '•••' : s.name;
+const amtOf = (a, s) => discreet() ? '•• ' + esc(s?.unit || '') : `${fmtNum(a)} ${esc(s?.unit || '')}`;
+const fmtAmt = (a, s) => `${fmtNum(a)} ${s.unit}`;
+
+/* ---------- crypto ---------- */
+const ITER = 310000;
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function deriveKey(pass, salt, iter) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function encrypt(k, obj) { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(JSON.stringify(obj)))); return { iv: b64(iv), ct: b64(ct) }; }
+async function decrypt(k, box) { const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, k, unb64(box.ct)); return JSON.parse(new TextDecoder().decode(pt)); }
+const pack = async obj => vault.enc ? encrypt(key, obj) : { plain: obj };
+const unpack = async doc => doc.plain !== undefined ? doc.plain : decrypt(key, doc);
+
+/* ---------- storage: private per-person cloud space when available, else this browser ---------- */
+function withTimeout(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]); }
+async function initStore() {
+  try {
+    if (window.claude && typeof window.claude.use === 'function') {
+      const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+      const id = db && user ? await user.id() : null;
+      if (db && id) {
+        const col = db.collection('data/users/' + id);
+        return {
+          kind: 'cloud',
+          async all() { const snap = await withTimeout(col.get(), 12000); const o = {}; snap.docs.forEach(d => { if (d.exists) o[d.id] = d.data(); }); return o; },
+          async put(k, obj) { await col.doc(k).set(obj); },
+          async del(k) { await col.doc(k).delete(); }
+        };
+      }
+    }
+  } catch (e) { /* fall through to local */ }
+  const P = 'onsetlog:';
+  let ok = true; try { localStorage.setItem(P + '_t', '1'); localStorage.removeItem(P + '_t'); } catch { ok = false; }
+  const mem = {};
+  return {
+    kind: ok ? 'local' : 'memory',
+    async all() { const o = {}; if (!ok) return { ...mem }; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(P) && k !== P + '_t') { try { o[k.slice(P.length)] = JSON.parse(localStorage.getItem(k)); } catch { } } } return o; },
+    async put(k, obj) { if (!ok) { mem[k] = obj; return; } localStorage.setItem(P + k, JSON.stringify(obj)); },
+    async del(k) { if (!ok) { delete mem[k]; return; } localStorage.removeItem(P + k); }
+  };
+}
+const storeLabel = () => store.kind === 'cloud' ? 'your private space in your Claude account (only you can open it)' : store.kind === 'local' ? 'this browser on this device only' : 'memory only (this browser blocks storage; nothing will be kept)';
+
+/* save queue: one write at a time per document, batched */
+const pending = new Set(); let saveTimer = null, flushing = false, saveState = 'saved';
+function persist(...keys) { keys.forEach(k => k && pending.add(k)); clearTimeout(saveTimer); saveTimer = setTimeout(flush, 350); setSaveState('saving'); }
+function monthData(k) { return { doses: S.doses.filter(d => monthKey(d.t) === k), checkins: S.checkins.filter(c => monthKey(c.t) === k) }; }
+async function flush() {
+  if (flushing) { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300); return; }
+  if (!pending.size || !S) return;
+  flushing = true; const keys = [...pending]; pending.clear();
+  try {
+    for (const k of keys) await store.put(k, await pack(k === 'meta' ? S.meta : monthData(k)));
+    setSaveState(pending.size ? 'saving' : 'saved');
+  } catch (e) { keys.forEach(k => pending.add(k)); setSaveState('error'); clearTimeout(saveTimer); saveTimer = setTimeout(flush, 5000); }
+  flushing = false;
+}
+function setSaveState(s) { saveState = s; const el = $('#saveState'); if (el) { el.className = 'save-state ' + s; el.textContent = saveLabel(); } }
+const saveLabel = () => saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved yet, retrying' : (vault?.enc ? 'Encrypted & saved' : 'Saved');
+const allMonthKeys = () => [...new Set([...S.doses.map(d => monthKey(d.t)), ...S.checkins.map(c => monthKey(c.t))])];
+
+async function loadAll(docs) {
+  const meta = docs.meta ? await unpack(docs.meta) : defaultMeta();
+  const def = defaultMeta();
+  meta.settings = { ...def.settings, ...(meta.settings || {}) };
+  meta.emergency = { ...def.emergency, ...(meta.emergency || {}) };
+  ['substances', 'rules', 'metrics', 'fields'].forEach(k => { if (!Array.isArray(meta[k])) meta[k] = def[k]; });
+  const doses = [], checkins = [];
+  for (const [k, v] of Object.entries(docs)) {
+    if (!k.startsWith('m-')) continue;
+    const m = await unpack(v);
+    (m.doses || []).forEach(d => doses.push(d));
+    (m.checkins || []).forEach(c => checkins.push(c));
+  }
+  doses.sort((a, b) => b.t - a.t); checkins.sort((a, b) => b.t - a.t);
+  return { meta, doses, checkins };
+}
+
+/* ---------- boot / lock / setup ---------- */
+async function boot() {
+  store = await initStore();
+  let docs;
+  try { docs = await store.all(); }
+  catch (e) { return showLockMessage('Can’t reach your saved data', 'Check your connection, then try again. Nothing has been changed.', true); }
+  vault = docs.vault || null;
+  if (!vault) return showSetup();
+  if (vault.enc) return showUnlock();
+  try { S = await loadAll(docs); showMain(); } catch (e) { showLockMessage('Your data couldn’t be read', 'The saved data looks damaged. Restore from a backup in Settings after starting over.', true); }
+}
+const brandHTML = sub => `<div class="brand"><div class="brand-mark"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 24c4 0 5-15 9-15s5 11 9 11h6"/></svg></div><div><h1>Onset Log</h1><p class="muted">${sub}</p></div></div>`;
+function showLock(html) { $('#main').hidden = true; $('#lock').hidden = false; $('#lockCard').innerHTML = html; closeSheet(); }
+function showLockMessage(title, msg, retry) {
+  showLock(`${brandHTML('Private dose journal')}<div class="card"><h2>${esc(title)}</h2><p class="muted" style="margin-top:6px">${esc(msg)}</p></div>${retry ? '<button class="btn btn-primary btn-block" data-act="retryBoot">Try again</button>' : ''}`);
+}
+const privacyPoints = () => `<div class="privacy-points">
+  <div>${ico('lock')}<span>Your entries are encrypted on this device with your passcode before they’re saved. Without the passcode they can’t be read.</span></div>
+  <div>${ico('check')}<span>Saved to ${esc(storeLabel())}. There’s no sharing feature, no tracking, and the page loads nothing from other sites.</span></div>
+  <div>${ico('shield')}<span>Every dose is checked against your limits and known risky combinations before you log it.</span></div></div>`;
+function showSetup() {
+  showLock(`${brandHTML('Track when things kick in, peak and wear off.')}
+  ${privacyPoints()}
+  <form id="setupForm" class="card" style="display:flex;flex-direction:column;gap:12px">
+    <div class="field"><label for="p1">Create a passcode</label><input id="p1" type="password" autocomplete="new-password" minlength="4" placeholder="At least 6 characters recommended"></div>
+    <div class="field"><label for="p2">Repeat passcode</label><input id="p2" type="password" autocomplete="new-password"></div>
+    <label class="check"><input type="checkbox" id="ex" checked><span>Add a few example entries so you can see how it works. You can remove them in one tap.</span></label>
+    <p class="hint muted" style="font-size:.8rem">There’s no way to recover a forgotten passcode. Keep it somewhere safe, and export a backup now and then.</p>
+    <p class="err" id="setupErr"></p>
+    <button class="btn btn-primary btn-block" type="submit">Create my journal</button>
+    <button class="btn btn-ghost" type="button" data-act="setupNoPass">Continue without a passcode</button>
+  </form>`);
+  $('#setupForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const p1 = $('#p1').value, p2 = $('#p2').value;
+    if (p1.length < 4) return $('#setupErr').textContent = 'Use at least 4 characters.';
+    if (p1 !== p2) return $('#setupErr').textContent = 'The two passcodes don’t match.';
+    $('#setupErr').textContent = 'Setting up encryption…';
+    await createVault(p1, $('#ex').checked);
+  });
+  setTimeout(() => $('#p1')?.focus(), 50);
+}
+async function createVault(pass, examples) {
+  S = { meta: defaultMeta(), doses: [], checkins: [] };
+  if (examples) { const ex = exampleData(); S.doses = ex.doses; S.checkins = ex.checkins; }
+  if (pass) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    key = await deriveKey(pass, salt, ITER);
+    vault = { v: 1, enc: true, salt: b64(salt), iter: ITER, check: await encrypt(key, { ok: 'onset' }) };
+  } else { key = null; vault = { v: 1, enc: false }; }
+  try { await store.put('vault', vault); } catch (e) { toast('Couldn’t save yet. Will retry.'); }
+  persist('meta', ...allMonthKeys());
+  showMain();
+}
+function showUnlock() {
+  showLock(`${brandHTML('Locked')}
+  <form id="unlockForm" class="card" style="display:flex;flex-direction:column;gap:12px">
+    <div class="field"><label for="pass">Passcode</label><input id="pass" type="password" autocomplete="current-password"></div>
+    <p class="err" id="unlockErr"></p>
+    <button class="btn btn-primary btn-block" type="submit">Unlock</button>
+  </form>
+  <p class="muted" style="font-size:.82rem">Encrypted and saved to ${esc(storeLabel())}.</p>
+  <button class="btn btn-ghost" data-act="forgot">Forgot your passcode?</button>`);
+  $('#unlockForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = $('#unlockErr');
+    if (Date.now() < lockUntil) return err.textContent = `Too many tries. Wait ${Math.ceil((lockUntil - Date.now()) / 1000)} s.`;
+    err.textContent = 'Unlocking…';
+    try {
+      const k = await deriveKey($('#pass').value, unb64(vault.salt), vault.iter || ITER);
+      await decrypt(k, vault.check);
+      key = k; failCount = 0;
+      const docs = await store.all();
+      S = await loadAll(docs);
+      lastActive = Date.now();
+      showMain();
+    } catch (e2) {
+      if (e2 && e2.message === 'timeout') { err.textContent = 'Can’t reach your saved data. Check your connection.'; return; }
+      failCount++; key = null;
+      if (failCount >= 5) { lockUntil = Date.now() + 30000 * (failCount - 4); err.textContent = 'Wrong passcode. Too many tries, wait 30 s.'; }
+      else err.textContent = 'That passcode isn’t right.';
+      $('#pass').select();
+    }
+  });
+  setTimeout(() => $('#pass')?.focus(), 50);
+}
+async function lockNow() {
+  if (!vault?.enc) return;
+  clearTimeout(saveTimer); await flush();
+  key = null; S = null; closeSheet(); showUnlock();
+}
+
+/* ---------- example data ---------- */
+function exampleData() {
+  const now = Date.now(), doses = [], checkins = [];
+  const add = (sid, amt, ago, marks = {}, extra = {}) => { const d = { id: uid(), sid, amt, t: now - ago * MIN, form: '', stomach: '', notes: '', extra, marks, example: true }; doses.push(d); return d; };
+  const d0 = add('caffeine', 95, 100, { onset: 20, peak: 55 }, { sleep: 7 }); d0.form = 'Drink'; d0.notes = 'Drip coffee'; d0.stomach = 'light';
+  add('cetirizine', 10, 190, { onset: 40 }).form = 'Tablet';
+  checkins.push({ id: uid(), t: now - 70 * MIN, vals: { effect: 6, energy: 7, focus: 7, symptoms: 3 }, notes: 'Clear head, sneezing eased', example: true });
+  for (let day = 1; day <= 6; day++) {
+    const base = day * 1440 + 90 + (day % 3) * 25;
+    add('caffeine', day % 2 ? 95 : 140, base, { onset: 14 + day * 2, peak: 40 + day * 3, end: 290 + day * 9 }, { sleep: 6 + (day % 3) });
+    [25, 55, 110, 220, 330].forEach((m, i) => checkins.push({ id: uid(), t: now - (base - m) * MIN, vals: { effect: [3, 7, 6, 4, 2][i] + (day % 2 ? 0 : 1), energy: [5, 8, 7, 6, 4][i], anxiety: [1, 2, 2, 1, 0][i] + (day % 2 ? 0 : 1), hr: [68, 78, 76, 72, 66][i] }, notes: '', example: true }));
+    if (day % 2 === 0) add('cetirizine', 10, base + 600, { onset: 35 + day, peak: 70 });
+  }
+  return { doses, checkins };
+}
+
+/* ---------- safety ---------- */
+const hasTag = (s, t) => (s.tags || []).some(x => x.toLowerCase() === t.toLowerCase());
+function ruleHits(subs, mustId) {
+  const out = [];
+  for (const r of S.meta.rules) {
+    if (!r.a || !r.b) continue;
+    outer: for (const A of subs) for (const B of subs) {
+      if (A.id === B.id) continue;
+      if (mustId && A.id !== mustId && B.id !== mustId) continue;
+      if (hasTag(A, r.a) && hasTag(B, r.b)) { out.push({ level: r.level, title: `${A.name} + ${B.name}`, msg: r.msg, pair: [A.id, B.id].sort().join() }); break outer; }
+    }
+  }
+  const seen = new Set();
+  return out.filter(h => { const k = h.pair + h.msg; if (seen.has(k)) return false; seen.add(k); return true; });
+}
+function total24(sid, t, excludeId) { return S.doses.filter(d => d.sid === sid && d.id !== excludeId && d.t <= t && d.t > t - DAY).reduce((a, d) => a + d.amt, 0); }
+function lastBefore(sid, t, excludeId) { return S.doses.filter(d => d.sid === sid && d.id !== excludeId && d.t <= t).sort((a, b) => b.t - a.t)[0]; }
+function safetyCheck(c, excludeId) {
+  const s = sub(c.sid); if (!s || !(c.amt > 0) || !Number.isFinite(c.t)) return [];
+  const out = [];
+  if (s.maxSingle > 0 && c.amt > s.maxSingle) out.push({ level: 'danger', title: 'Above your single-dose limit', msg: `${fmtAmt(c.amt, s)} is more than the ${fmtAmt(s.maxSingle, s)} limit set for ${s.name}.` });
+  if (s.maxDaily > 0) {
+    const tot = total24(s.id, c.t, excludeId) + c.amt;
+    if (tot > s.maxDaily) out.push({ level: 'danger', title: 'Over your 24-hour limit', msg: `This brings ${s.name} to ${fmtAmt(tot, s)} in 24 hours. Your limit is ${fmtAmt(s.maxDaily, s)}.` });
+    else if (tot > s.maxDaily * 0.8) out.push({ level: 'warn', title: 'Close to your 24-hour limit', msg: `${fmtAmt(tot, s)} of ${fmtAmt(s.maxDaily, s)} in 24 hours.` });
+  }
+  if (s.interval > 0) {
+    const last = lastBefore(s.id, c.t, excludeId);
+    if (last && c.t - last.t < s.interval * HOUR) out.push({ level: 'warn', title: 'Sooner than your minimum gap', msg: `Only ${fmtDur((c.t - last.t) / MIN)} since your last ${s.name}. Your minimum gap is ${fmtDur(s.interval * 60)}, so the earliest next dose is ${fmtTime(last.t + s.interval * HOUR)}.` });
+  }
+  const activeSubs = new Map([[s.id, s]]);
+  S.doses.forEach(d => { if (d.id === excludeId) return; const x = sub(d.sid); if (x && inEffect(d, x, c.t)) activeSubs.set(x.id, x); });
+  out.push(...ruleHits([...activeSubs.values()], s.id));
+  return out;
+}
+function nowAlerts() {
+  const t = Date.now(), act = new Map();
+  S.doses.forEach(d => { const s = sub(d.sid); if (s && inEffect(d, s, t)) act.set(s.id, s); });
+  const out = ruleHits([...act.values()]);
+  for (const s of act.values()) if (s.maxDaily > 0) { const tot = total24(s.id, t); if (tot > s.maxDaily) out.unshift({ level: 'danger', title: `${s.name}: over your 24-hour limit`, msg: `${fmtAmt(tot, s)} in the last 24 hours. Your limit is ${fmtAmt(s.maxDaily, s)}. Hold further doses.` }); }
+  return out;
+}
+const alertHTML = a => `<div class="alert ${a.level === 'danger' ? 'danger' : a.level === 'info' ? 'info' : ''}">${ico(a.level === 'info' ? 'info' : 'warn')}<div><b>${esc(discreet() && a.level !== 'danger' ? 'Combination warning' : a.title)}</b>${esc(a.msg)}</div></div>`;
+
+/* ---------- render shell ---------- */
+const TABS = [['now', 'Now'], ['journal', 'Journal'], ['insights', 'Insights'], ['library', 'Library'], ['settings', 'Settings']];
+function showMain() {
+  $('#lock').hidden = true; $('#main').hidden = false;
+  $('#tabs').innerHTML = TABS.map(([k, l]) => `<button data-act="tab" data-v="${k}" class="${view === k ? 'sel' : ''}" aria-label="${l}">${ico(k)}<span>${l}</span></button>`).join('');
+  render();
+}
+function header(title, sub, extra = '') {
+  const st = S.meta.settings;
+  return `<header class="top"><div><h1>${title}</h1><p class="sub">${sub}</p></div><div class="top-actions">${extra}
+  <button class="icon-btn ${st.discreet ? 'on' : ''}" data-act="toggleDiscreet" aria-label="${st.discreet ? 'Show names and amounts' : 'Hide names and amounts'}" title="Discreet mode">${ico(st.discreet ? 'eyeoff' : 'eye')}</button>
+  <button class="icon-btn" data-act="emergency" aria-label="Safety and emergency info" title="Safety">${ico('shield')}</button>
+  ${vault.enc ? `<button class="icon-btn" data-act="lock" aria-label="Lock now" title="Lock">${ico('lock')}</button>` : ''}</div></header>`;
+}
+function render() {
+  if (!S) return;
+  $$('#tabs button').forEach(b => b.classList.toggle('sel', b.dataset.v === view));
+  const fn = { now: renderNow, journal: renderJournal, insights: renderInsights, library: renderLibrary, settings: renderSettings }[view];
+  $('#view').innerHTML = `<div class="wrap">${fn()}</div>`;
+  if (view === 'now') wireChart('sysChart');
+  if (view === 'insights') wireChart('insChart');
+}
+
+/* ---------- NOW ---------- */
+let chartData = {};
+function renderNow() {
+  const t = Date.now(), st = S.meta.settings;
+  const active = S.doses.filter(d => { const s = sub(d.sid); return s && isShown(d, s, t); }).sort((a, b) => b.t - a.t);
+  const alerts = nowAlerts();
+  const ex = S.doses.some(d => d.example) || S.checkins.some(c => c.example);
+  const span = st.span || 18, back = span === 36 ? 12 : 6;
+  const t0 = t - back * HOUR, t1 = t + (span - back) * HOUR;
+  const pinned = S.meta.substances.filter(s => s.pinned && !s.archived);
+  return `${header('Now', `${new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })} · <span id="saveState" class="save-state ${saveState}">${saveLabel()}</span>`)}
+  <div class="view">
+    ${ex ? `<div class="alert info">${ico('info')}<div><b>Example entries are showing</b>They’re marked “Example” in the journal. <button class="btn-ghost" style="border:0;background:none;font-weight:700;padding:0;color:var(--accent)" data-act="clearExamples">Remove examples</button></div></div>` : ''}
+    <div class="btn-row"><button class="btn btn-primary" data-act="logDose">${ico('plus')}Log a dose</button><button class="btn" data-act="checkin">${ico('pulse')}Check in</button></div>
+    ${alerts.length ? `<div class="section">${alerts.map(alertHTML).join('')}</div>` : ''}
+    <section class="card section">
+      <div class="section-head"><h2>In your system</h2><div class="seg-ctl" role="group" aria-label="Time window">${[[18, '18 h'], [36, '36 h']].map(([v, l]) => `<button data-act="span" data-v="${v}" class="${span === v ? 'sel' : ''}">${l}</button>`).join('')}</div></div>
+      ${systemChart('sysChart', t0, t1)}
+    </section>
+    <section class="section">
+      <div class="section-head"><h2>Active</h2><small>${active.length ? `${active.length} dose${active.length > 1 ? 's' : ''}` : ''}</small></div>
+      ${active.length ? active.map(doseCard).join('') : `<div class="card empty">${ico('now')}<p>Nothing active right now.<br>Log a dose to see when it should kick in, peak and wear off.</p></div>`}
+    </section>
+    ${bedtimeNote(t)}
+    ${pinned.length ? `<section class="section"><h3>Quick log</h3><div class="chips">${pinned.map(s => `<button class="chip" style="--c:${esc(s.color)}" data-act="logDose" data-sid="${esc(s.id)}"><span class="dot"></span>${esc(nameOf(s))} ${discreet() ? '' : esc(fmtAmt(s.dose, s))}</button>`).join('')}</div></section>` : ''}
+    <p class="disclaimer">Curves are estimates from typical published values and your own adjustments, not measurements. This journal is not medical advice. Ask a pharmacist or doctor about combinations and doses.</p>
+  </div>`;
+}
+function doseCard(d) {
+  const s = sub(d.sid), t = Date.now(), m = (t - d.t) / MIN, k = marksOf(s), ph = phase(s, m);
+  const span = Math.max(k.end, 1);
+  const pct = v => clamp(v / span * 100, 0, 100);
+  const w = [k.onset, k.peak - k.onset, k.wear - k.peak, k.end - k.wear].map(v => Math.max(0, v) / span * 100);
+  const lvl = doseLevel(d, s, t), inBody = amountInBody(d, s, t);
+  const tot = total24(s.id, t);
+  const next = s.interval > 0 ? d.t + s.interval * HOUR : null;
+  const latest = lastBefore(s.id, t);
+  const showNext = next && latest && latest.id === d.id && next > t;
+  const um = Object.entries(d.marks || {}).filter(([, v]) => v != null).map(([, v]) => `<i class="umark" style="left:${pct(v)}%"></i>`).join('');
+  const times = [['Onset', k.onset], ['Peak', k.peak], ['Wear-off', k.wear], ['Ends', k.end]].map(([l, v]) => `<div class="${m >= v ? 'past' : ''}"><small>${l}</small><b>${fmtTime(d.t + v * MIN)}</b></div>`).join('');
+  const mk = (kk, label) => { const v = d.marks?.[kk]; return `<button data-act="mark" data-id="${d.id}" data-k="${kk}" class="${v != null ? 'set' : ''}">${v != null ? `${label} · ${fmtDur(v)}` : label}</button>`; };
+  return `<article class="dose" style="--c:${esc(s.color)}">
+    <div class="dose-head"><span class="dot"></span><div class="dose-title"><b>${esc(nameOf(s))}</b><span>${amtOf(d.amt, s)} · ${m < 0 ? 'in ' + fmtDur(-m) : fmtDur(m) + ' ago'} · ${fmtTime(d.t)}</span></div><span class="pill ${ph.key}">${ph.label}</span></div>
+    <div><div class="track" aria-hidden="true"><i class="seg s1" style="width:${w[0]}%"></i><i class="seg s2" style="width:${w[1]}%"></i><i class="seg s3" style="width:${w[2]}%"></i><i class="seg s4" style="width:${w[3]}%"></i><b class="nowmark" style="left:${pct(m)}%"></b>${um}</div>
+    <div class="times" style="margin-top:${um ? 14 : 8}px">${times}</div></div>
+    <div class="stats">
+      <div class="stat"><small>Level now</small><b title="Percent of the peak from a ${discreet() ? 'standard' : esc(fmtAmt(refOf(s), s))} dose">${Math.round(lvl * 100)}%</b></div>
+      <div class="stat"><small>Still in system</small><b>${discreet() ? '••' : '≈ ' + esc(fmtAmt(inBody < 10 ? Math.round(inBody * 10) / 10 : Math.round(inBody), s))}</b></div>
+      ${s.maxDaily > 0 ? `<div class="stat"><small>Last 24 h</small><b class="${tot > s.maxDaily ? 'over' : tot > s.maxDaily * .8 ? 'soon' : ''}">${discreet() ? '••' : `${fmtNum(tot)} / ${fmtNum(s.maxDaily)}`}</b> <small>${esc(s.unit)}</small></div>` : ''}
+      ${showNext ? `<div class="stat"><small>Next dose</small><b class="soon">not before ${fmtTime(next)}</b></div>` : s.interval > 0 && latest?.id === d.id ? `<div class="stat"><small>Next dose</small><b>gap reached</b></div>` : ''}
+    </div>
+    <div class="mark-row" aria-label="Mark what you felt">${mk('onset', 'Felt it')}${mk('peak', 'Peaking')}${mk('end', 'Wore off')}</div>
+  </article>`;
+}
+function nextBedtime(t) { const [h, mi] = (S.meta.settings.bedtime || '23:00').split(':').map(Number); const d = new Date(t); d.setHours(h, mi || 0, 0, 0); if (d.getTime() <= t) d.setDate(d.getDate() + 1); return d.getTime(); }
+function bedtimeNote(t) {
+  if (!S.meta.settings.bedtime) return '';
+  const bt = nextBedtime(t); if (bt - t > 20 * HOUR) return '';
+  const rows = [];
+  S.meta.substances.filter(s => hasTag(s, 'stimulant')).forEach(s => {
+    const amt = S.doses.filter(d => d.sid === s.id && d.t <= t).reduce((a, d) => a + amountInBody(d, s, bt), 0);
+    if (amt > refOf(s) * 0.15) rows.push(`${discreet() ? 'A stimulant' : `About ${fmtAmt(Math.round(amt), s)} of ${s.name}`}`);
+  });
+  if (!rows.length) return '';
+  return `<div class="alert info">${ico('info')}<div><b>At bedtime (${fmtTime(bt)})</b>${esc(rows.join(', '))} will still be in your system. That can make it harder to fall asleep.</div></div>`;
+}
+
+/* ---------- charts ---------- */
+const CW = 380, CH = 200, PL = 34, PR = 8, PT = 12, PB = 24;
+function systemSeries(t0, t1, n = 150) {
+  const groups = new Map();
+  for (const d of S.doses) {
+    const s = sub(d.sid); if (!s) continue;
+    const endT = d.t + Math.max(s.dur * 60, s.half * 60 * 5) * MIN;
+    if (endT < t0 || d.t > t1) continue;
+    if (!groups.has(s.id)) groups.set(s.id, { s, doses: [] });
+    groups.get(s.id).doses.push(d);
+  }
+  return [...groups.values()].map(({ s, doses }) => {
+    const pts = []; for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n; pts.push([t, doses.reduce((a, d) => a + doseLevel(d, s, t), 0)]); }
+    return { s, doses, pts };
+  });
+}
+function systemChart(id, t0, t1) {
+  const series = systemSeries(t0, t1);
+  const ymax = Math.max(1, ...series.flatMap(x => x.pts.map(p => p[1]))) * 1.08;
+  const X = t => PL + (t - t0) / (t1 - t0) * (CW - PL - PR), Y = v => CH - PB - v / ymax * (CH - PT - PB);
+  let g = '';
+  const step = ymax > 2.2 ? 1 : 0.5;
+  for (let v = 0; v <= ymax + 1e-9; v += step) g += `<line class="grid" x1="${PL}" x2="${CW - PR}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${PL - 6}" y="${Y(v) + 3}" text-anchor="end">${Math.round(v * 100)}%</text>`;
+  const hstep = (t1 - t0) > 24 * HOUR ? 6 : 3;
+  const first = new Date(t0); first.setMinutes(0, 0, 0); let tt = first.getTime() + HOUR;
+  for (; tt < t1; tt += HOUR) { const h = new Date(tt).getHours(); if (h % hstep) continue; g += `<line class="grid" x1="${X(tt)}" x2="${X(tt)}" y1="${PT}" y2="${CH - PB}"/><text x="${X(tt)}" y="${CH - 8}" text-anchor="middle">${new Date(tt).toLocaleTimeString([], { hour: 'numeric' })}</text>`; }
+  let paths = '';
+  series.forEach(({ s, pts, doses }) => {
+    const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
+    paths += `<path d="${line}L${X(t1)},${Y(0)}L${X(t0)},${Y(0)}Z" fill="${esc(s.color)}" fill-opacity=".12" stroke="none"/><path d="${line}" fill="none" stroke="${esc(s.color)}" stroke-width="2.2" stroke-linejoin="round"/>`;
+    doses.forEach(d => { if (d.t >= t0 && d.t <= t1) paths += `<circle cx="${X(d.t)}" cy="${CH - PB}" r="4" fill="${esc(s.color)}" stroke="var(--surface)" stroke-width="1.5"/>`; });
+  });
+  const now = Date.now();
+  const nowL = now >= t0 && now <= t1 ? `<line class="nowline" x1="${X(now)}" x2="${X(now)}" y1="${PT}" y2="${CH - PB}"/><text x="${X(now) + 4}" y="${PT + 8}" style="fill:var(--ink)">now</text>` : '';
+  chartData[id] = { t0, t1, series, X, kind: 'sys' };
+  return `<svg class="chart" id="${id}" viewBox="0 0 ${CW} ${CH}" role="img" aria-label="Estimated levels over time">${g}<line class="axis" x1="${PL}" x2="${CW - PR}" y1="${CH - PB}" y2="${CH - PB}"/>${paths}${nowL}<line class="scrub" id="${id}-scrub" x1="0" x2="0" y1="${PT}" y2="${CH - PB}" visibility="hidden"/></svg>
+  <div class="readout" id="${id}-readout">${series.length ? readoutAt(id, now) : '<span class="muted">No doses in this window.</span>'}</div>`;
+}
+function readoutAt(id, t) {
+  const c = chartData[id]; if (!c) return '';
+  const rows = c.series.map(({ s, doses }) => ({ s, v: doses.reduce((a, d) => a + doseLevel(d, s, t), 0) })).filter(r => r.v > 0.005);
+  return `<span class="when">${Math.abs(t - Date.now()) < 2 * MIN ? 'Now' : fmtTime(t)}</span>` + (rows.length ? rows.map(r => `<span><i class="dot" style="--c:${esc(r.s.color)}"></i>${esc(nameOf(r.s))} ${Math.round(r.v * 100)}%</span>`).join('') : '<span class="muted">Nothing active</span>');
+}
+function wireChart(id) {
+  const el = document.getElementById(id); const c = chartData[id]; if (!el || !c || c.kind !== 'sys') return;
+  const sc = document.getElementById(id + '-scrub'), ro = document.getElementById(id + '-readout');
+  const move = e => {
+    const r = el.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * CW;
+    if (x < PL || x > CW - PR) return;
+    const t = c.t0 + (x - PL) / (CW - PL - PR) * (c.t1 - c.t0);
+    sc.setAttribute('x1', x); sc.setAttribute('x2', x); sc.setAttribute('visibility', 'visible');
+    ro.innerHTML = readoutAt(id, t);
+  };
+  el.addEventListener('pointermove', move); el.addEventListener('pointerdown', move);
+  el.addEventListener('pointerleave', () => { sc.setAttribute('visibility', 'hidden'); ro.innerHTML = c.series.length ? readoutAt(id, Date.now()) : ''; });
+}
+
+/* ---------- JOURNAL ---------- */
+function renderJournal() {
+  const subsUsed = [...new Set(S.doses.map(d => d.sid))].map(sub).filter(Boolean);
+  let items = [];
+  if (journalFilter !== 'checkins') S.doses.forEach(d => { if (!journalSub || d.sid === journalSub) items.push({ kind: 'dose', t: d.t, d }); });
+  if (journalFilter !== 'doses' && !journalSub) S.checkins.forEach(c => items.push({ kind: 'check', t: c.t, c }));
+  items.sort((a, b) => b.t - a.t);
+  const more = items.length > journalLimit; items = items.slice(0, journalLimit);
+  const groups = []; items.forEach(it => { const k = new Date(it.t).toDateString(); let g = groups[groups.length - 1]; if (!g || g.k !== k) groups.push(g = { k, t: it.t, items: [] }); g.items.push(it); });
+  return `${header('Journal', `${S.doses.length} doses · ${S.checkins.length} check-ins`)}
+  <div class="view">
+    <div class="btn-row"><button class="btn btn-primary" data-act="logDose">${ico('plus')}Log a dose</button><button class="btn" data-act="checkin">${ico('pulse')}Check in</button></div>
+    <div class="chips">${[['all', 'All'], ['doses', 'Doses'], ['checkins', 'Check-ins']].map(([k, l]) => `<button class="chip ${journalFilter === k ? 'sel' : ''}" data-act="jfilter" data-v="${k}">${l}</button>`).join('')}
+      ${subsUsed.length ? `<select id="jsub" aria-label="Filter by substance" style="width:auto;min-height:36px;padding:4px 10px;border-radius:999px"><option value="">Every substance</option>${subsUsed.map(s => `<option value="${esc(s.id)}" ${journalSub === s.id ? 'selected' : ''}>${esc(nameOf(s))}</option>`).join('')}</select>` : ''}</div>
+    ${groups.length ? groups.map(g => `<div class="day-group"><h3>${fmtDay(g.t)}</h3><div class="list">${g.items.map(entryRow).join('')}</div></div>`).join('') : `<div class="card empty">${ico('journal')}<p>No entries yet. Log a dose or a check-in and it will show up here.</p></div>`}
+    ${more ? `<button class="btn btn-quiet" data-act="jmore">Show older entries</button>` : ''}
+  </div>`;
+}
+function entryRow(it) {
+  if (it.kind === 'dose') {
+    const d = it.d, s = sub(d.sid);
+    const bits = [];
+    if (d.form) bits.push(d.form);
+    const st = STOMACH.find(x => x[0] === d.stomach); if (d.stomach && st) bits.push(st[1]);
+    const mk = d.marks || {}; const ml = [['onset', 'felt'], ['peak', 'peak'], ['end', 'wore off']].filter(([k]) => mk[k] != null).map(([k, l]) => `${l} ${fmtDur(mk[k])}`);
+    if (ml.length) bits.push(ml.join(', '));
+    if (d.notes && !discreet()) bits.push(d.notes);
+    return `<button class="row" data-act="editDose" data-id="${d.id}"><span class="time">${fmtTime(d.t)}</span><span class="dot" style="--c:${esc(s?.color)}"></span><span class="grow"><b>${esc(nameOf(s))} · ${amtOf(d.amt, s)}</b><small class="muted">${esc(bits.join(' · ')) || '&nbsp;'}</small></span>${d.flags?.length ? `<span title="Logged past a safety warning">${ico('flag', 'flag')}</span>` : ''}${d.example ? '<span class="tag ex">Example</span>' : ''}</button>`;
+  }
+  const c = it.c;
+  const vals = S.meta.metrics.filter(m => c.vals?.[m.id] != null).map(m => `${m.name} ${fmtNum(c.vals[m.id])}${m.unit ? ' ' + m.unit : ''}`);
+  return `<button class="row" data-act="editCheckin" data-id="${c.id}"><span class="time">${fmtTime(c.t)}</span><span class="dot" style="--c:var(--accent);border-radius:3px"></span><span class="grow"><b>Check-in</b><small class="muted">${esc(vals.join(' · ') || (discreet() ? '' : c.notes) || 'No ratings')}</small></span>${c.example ? '<span class="tag ex">Example</span>' : ''}</button>`;
+}
+
+/* ---------- INSIGHTS ---------- */
+function renderInsights() {
+  const cnt = {}; S.doses.forEach(d => cnt[d.sid] = (cnt[d.sid] || 0) + 1);
+  const used = Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x]).map(sub).filter(Boolean);
+  if (!used.length) return `${header('Insights', 'Patterns from your own entries')}<div class="view"><div class="card empty">${ico('insights')}<p>Log a few doses and tap “Felt it”, “Peaking” and “Wore off” as they happen. Your personal timings and response curves appear here.</p></div></div>`;
+  if (!insightSub || !used.find(s => s.id === insightSub)) insightSub = used[0].id;
+  const s = sub(insightSub), doses = S.doses.filter(d => d.sid === s.id);
+  const now = Date.now(), d30 = doses.filter(d => d.t > now - 30 * DAY);
+  const pick = k => doses.map(d => d.marks?.[k]).filter(v => v != null);
+  const on = pick('onset'), pk = pick('peak'), en = pick('end');
+  const mo = median(on), mp = median(pk), me = median(en);
+  const days = {}; d30.forEach(d => { const k = new Date(d.t).toDateString(); days[k] = (days[k] || 0) + d.amt; });
+  const overDays = s.maxDaily > 0 ? Object.values(days).filter(v => v > s.maxDaily).length : 0;
+  const flagged = d30.filter(d => d.flags?.length).length;
+  const metrics = S.meta.metrics;
+  if (!metrics.find(m => m.id === insightMetric)) insightMetric = metrics[0]?.id || '';
+  const canApply = (on.length >= 2 || pk.length >= 2 || en.length >= 2);
+  const row = (l, mine, n, ref) => `<span>${l}</span><b>${mine != null ? fmtDur(mine) : '—'}</b><small>${n ? `${n} mark${n > 1 ? 's' : ''} · ` : ''}reference ${fmtDur(ref)}</small>`;
+  return `${header('Insights', 'Patterns from your own entries')}
+  <div class="view">
+    <div class="chips">${used.map(x => `<button class="chip ${x.id === s.id ? 'sel' : ''}" style="--c:${esc(x.color)}" data-act="isub" data-v="${esc(x.id)}"><span class="dot"></span>${esc(nameOf(x))}</button>`).join('')}</div>
+    <div class="stat-grid">
+      <div class="card"><small>Doses, 30 days</small><div class="big-num">${d30.length}</div></div>
+      <div class="card"><small>Days over limit</small><div class="big-num" style="${overDays ? 'color:var(--danger)' : ''}">${s.maxDaily > 0 ? overDays : '—'}</div></div>
+      <div class="card"><small>Logged past a warning</small><div class="big-num" style="${flagged ? 'color:var(--warn)' : ''}">${flagged}</div></div>
+    </div>
+    <section class="card section">
+      <h2>Your timing</h2>
+      <p class="muted" style="font-size:.86rem">Medians of the moments you marked, compared with the reference values the curve uses.</p>
+      <div class="kv"><span class="h">Moment</span><span class="h">You</span><span class="h"></span>${row('Felt it', mo, on.length, s.onset)}${row('Peak', mp, pk.length, s.tmax)}${row('Wore off', me, en.length, s.dur * 60)}</div>
+      ${canApply ? `<button class="btn btn-quiet" data-act="applyTiming" data-v="${esc(s.id)}">Use my timings for ${esc(nameOf(s))}</button>` : `<p class="muted" style="font-size:.84rem">Mark at least two doses to personalize the curve.</p>`}
+    </section>
+    <section class="card section">
+      <div class="section-head"><h2>How you felt after each dose</h2></div>
+      ${metrics.length ? `<select id="imetric" aria-label="Metric">${metrics.map(m => `<option value="${esc(m.id)}" ${m.id === insightMetric ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>` : ''}
+      ${responseChart(s, metrics.find(m => m.id === insightMetric))}
+    </section>
+    <section class="card section">
+      <h2>Daily totals, last 30 days</h2>
+      ${dailyChart(s)}
+    </section>
+  </div>`;
+}
+function responseChart(s, metric) {
+  if (!metric) return '<p class="muted">Add a metric in Settings to rate how you feel.</p>';
+  const doses = S.doses.filter(d => d.sid === s.id).sort((a, b) => a.t - b.t);
+  const win = Math.max(s.dur * 60 * 1.3, 120);
+  const pts = [];
+  S.checkins.forEach(c => {
+    const v = c.vals?.[metric.id]; if (v == null) return;
+    let best = null; for (const d of doses) if (d.t <= c.t) best = d; else break;
+    if (!best) return; const m = (c.t - best.t) / MIN; if (m <= win) pts.push([m, v]);
+  });
+  const xmax = Math.max(s.dur * 60, ...pts.map(p => p[0])) * 1.05;
+  const ymax = metric.type === 'scale' ? 10 : Math.max(1, ...pts.map(p => p[1])) * 1.1;
+  const ymin = metric.type === 'scale' ? 0 : Math.max(0, Math.min(...pts.map(p => p[1]), ymax) * 0.85);
+  const X = m => PL + m / xmax * (CW - PL - PR), Y = v => CH - PB - (v - ymin) / (ymax - ymin || 1) * (CH - PT - PB);
+  let g = '';
+  const ys = metric.type === 'scale' ? [0, 5, 10] : [ymin, (ymin + ymax) / 2, ymax];
+  ys.forEach(v => g += `<line class="grid" x1="${PL}" x2="${CW - PR}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${PL - 6}" y="${Y(v) + 3}" text-anchor="end">${Math.round(v)}</text>`);
+  const hs = xmax > 12 * 60 ? 240 : xmax > 6 * 60 ? 120 : 60;
+  for (let m = 0; m <= xmax; m += hs) g += `<line class="grid" x1="${X(m)}" x2="${X(m)}" y1="${PT}" y2="${CH - PB}"/><text x="${X(m)}" y="${CH - 8}" text-anchor="middle">${m ? fmtDur(m) : 'dose'}</text>`;
+  let curve = '';
+  const sc = metric.type === 'scale' ? 10 : ymax;
+  if (metric.type === 'scale') { const line = Array.from({ length: 121 }, (_, i) => { const m = xmax * i / 120; return `${i ? 'L' : 'M'}${X(m).toFixed(1)},${Y(shape(s, m) * sc * 0.9).toFixed(1)}`; }).join(''); curve = `<path d="${line}" fill="none" stroke="${esc(s.color)}" stroke-width="2" stroke-dasharray="5 4" opacity=".8"/>`; }
+  const k = marksOf(s);
+  const marks = [['onset', k.onset], ['peak', k.peak], ['end', k.end]].map(([l, v], i) => `<line x1="${X(v)}" x2="${X(v)}" y1="${PT}" y2="${CH - PB}" stroke="${esc(s.color)}" stroke-opacity=".35"/><text x="${X(v) + 3}" y="${PT + 9 + (i === 1 ? 12 : 0)}">${l}</text>`).join('');
+  const dots = pts.map(p => `<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="4.5" fill="${esc(s.color)}" fill-opacity=".75" stroke="var(--surface)" stroke-width="1.2"/>`).join('');
+  chartData.insChart = { kind: 'resp' };
+  return `<svg class="chart" id="insChart" viewBox="0 0 ${CW} ${CH}" role="img" aria-label="${esc(metric.name)} by time since dose">${g}<line class="axis" x1="${PL}" x2="${CW - PR}" y1="${CH - PB}" y2="${CH - PB}"/>${marks}${curve}${dots}</svg>
+  <p class="muted" style="font-size:.82rem">${pts.length ? `${pts.length} check-in${pts.length > 1 ? 's' : ''}, each placed by time since your latest ${esc(nameOf(s))} dose.${metric.type === 'scale' ? ' Dashed line: the modeled curve.' : ''}` : `No ${esc(metric.name.toLowerCase())} ratings within ${fmtDur(win)} of a dose yet. Check in a few times after your next dose.`}</p>`;
+}
+function dailyChart(s) {
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  const days = Array.from({ length: 30 }, (_, i) => { const d0 = now.getTime() - (29 - i) * DAY; return { d0, v: S.doses.filter(d => d.sid === s.id && d.t >= d0 && d.t < d0 + DAY).reduce((a, d) => a + d.amt, 0) }; });
+  const ymax = Math.max(s.maxDaily || 0, ...days.map(d => d.v), refOf(s)) * 1.12;
+  const H = 150, X = i => PL + i * (CW - PL - PR) / 30, bw = (CW - PL - PR) / 30 - 3, Y = v => H - PB - v / ymax * (H - PT - PB);
+  let g = `<line class="grid" x1="${PL}" x2="${CW - PR}" y1="${Y(ymax / 1.12)}" y2="${Y(ymax / 1.12)}"/><text x="${PL - 6}" y="${Y(ymax / 1.12) + 3}" text-anchor="end">${fmtNum(ymax / 1.12)}</text><text x="${PL - 6}" y="${Y(0) + 3}" text-anchor="end">0</text>`;
+  days.forEach((d, i) => { if (i % 7 === 2) g += `<text x="${X(i) + bw / 2}" y="${H - 8}" text-anchor="middle">${new Date(d.d0).toLocaleDateString([], { month: 'short', day: 'numeric' })}</text>`; });
+  const bars = days.map((d, i) => d.v ? `<rect x="${X(i).toFixed(1)}" y="${Y(d.v).toFixed(1)}" width="${bw.toFixed(1)}" height="${(Y(0) - Y(d.v)).toFixed(1)}" rx="2" fill="${s.maxDaily > 0 && d.v > s.maxDaily ? 'var(--danger)' : esc(s.color)}"/>` : '').join('');
+  const lim = s.maxDaily > 0 ? `<line x1="${PL}" x2="${CW - PR}" y1="${Y(s.maxDaily)}" y2="${Y(s.maxDaily)}" stroke="var(--danger)" stroke-dasharray="4 3"/><text x="${CW - PR}" y="${Y(s.maxDaily) - 4}" text-anchor="end" style="fill:var(--danger)">limit ${fmtNum(s.maxDaily)} ${esc(s.unit)}</text>` : '';
+  return `<svg class="chart" viewBox="0 0 ${CW} ${H}" role="img" aria-label="Daily totals">${g}<line class="axis" x1="${PL}" x2="${CW - PR}" y1="${Y(0)}" y2="${Y(0)}"/>${bars}${lim}</svg>`;
+}
+
+/* ---------- LIBRARY ---------- */
+let showArchived = false;
+function renderLibrary() {
+  const list = S.meta.substances.filter(s => showArchived || !s.archived).sort((a, b) => (b.pinned - a.pinned) || a.name.localeCompare(b.name));
+  return `${header('Library', `${S.meta.substances.filter(s => !s.archived).length} substances`)}
+  <div class="view">
+    <button class="btn btn-primary" data-act="newSub">${ico('plus')}Add a substance</button>
+    <p class="muted" style="font-size:.86rem">Each entry sets the curve (onset, peak, half-life, duration) and your safety limits. Tags drive the combination warnings. Tap one to edit it.</p>
+    <div class="list">${list.map(s => `<button class="row" data-act="editSub" data-id="${esc(s.id)}"><span class="dot" style="--c:${esc(s.color)};width:12px;height:12px"></span><span class="grow"><b>${esc(s.name)}${s.aka ? ` <small class="muted" style="display:inline">${esc(s.aka)}</small>` : ''}</b><small class="muted num">Onset ${fmtDur(s.onset)} · Peak ${fmtDur(s.tmax)} · Half-life ${fmtNum(s.half)}h · Lasts ${fmtNum(s.dur)}h${s.maxDaily > 0 ? ` · Max ${fmtNum(s.maxDaily)} ${esc(s.unit)}/day` : ''}</small>${(s.tags || []).length ? `<span style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">${s.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</span>` : ''}</span>${s.pinned ? '<span class="tag">Quick</span>' : ''}${s.archived ? '<span class="tag">Archived</span>' : ''}${ico('chev', 'chev')}</button>`).join('')}</div>
+    <label class="check"><input type="checkbox" id="showArch" ${showArchived ? 'checked' : ''}><span>Show archived</span></label>
+  </div>`;
+}
+
+/* ---------- SETTINGS ---------- */
+function renderSettings() {
+  const st = S.meta.settings, M = S.meta;
+  return `${header('Settings', 'Privacy, safety and tracking')}
+  <div class="view">
+    <section class="section"><h3>Privacy</h3>
+      <div class="card section">
+        <p style="font-size:.9rem">${vault.enc ? '<b>Encrypted with your passcode.</b> ' : '<b>Not encrypted.</b> '}Stored in ${esc(storeLabel())}. Nothing is shared, and the page makes no requests to other sites.</p>
+        ${vault.enc ? `<div class="field"><label for="autoLock">Lock automatically after</label><select id="autoLock">${[[1, '1 minute'], [5, '5 minutes'], [15, '15 minutes'], [60, '1 hour'], [0, 'Never']].map(([v, l]) => `<option value="${v}" ${st.autoLock == v ? 'selected' : ''}>${l} of inactivity</option>`).join('')}</select></div>
+        <div class="btn-row"><button class="btn" data-act="changePass">Change passcode</button><button class="btn" data-act="lock">${ico('lock')}Lock now</button></div>`
+      : `<button class="btn btn-primary" data-act="changePass">${ico('lock')}Turn on passcode encryption</button>`}
+        <label class="check"><input type="checkbox" id="discreetBox" ${st.discreet ? 'checked' : ''}><span><b>Discreet mode.</b> Hide substance names, amounts and notes on the Now, Journal and Insights screens, for when someone can see your screen.</span></label>
+      </div></section>
+    <section class="section"><h3>Safety</h3>
+      <div class="card section">
+        <div class="field"><label for="bedtime">Bedtime, for stimulant warnings</label><input type="time" id="bedtime" value="${esc(st.bedtime || '')}"></div>
+        <button class="btn btn-quiet" data-act="emergency">${ico('shield')}Emergency info and last 24 hours</button>
+      </div>
+      <div class="section-head"><h2>Combination warnings</h2><button class="btn btn-ghost" data-act="newRule">${ico('plus')}Add</button></div>
+      <div class="list">${M.rules.map(r => `<button class="row" data-act="editRule" data-id="${r.id}"><span class="grow"><b>${esc(r.a)} + ${esc(r.b)}</b><small class="muted">${esc(r.msg)}</small></span><span class="pill ${r.level === 'danger' ? 'wear' : ''}" style="${r.level === 'danger' ? 'background:var(--danger-soft);color:var(--danger)' : ''}">${r.level === 'danger' ? 'High' : 'Caution'}</span>${ico('chev', 'chev')}</button>`).join('') || '<p class="row muted">No rules.</p>'}</div>
+      <p class="muted" style="font-size:.82rem">A warning fires when two different substances with these tags are in effect at the same time. Tags are set on each substance in the Library. These rules are a starting point, not a complete interaction list.</p>
+    </section>
+    <section class="section"><h3>Tracking</h3>
+      <div class="section-head"><h2>Check-in ratings</h2><button class="btn btn-ghost" data-act="newMetric">${ico('plus')}Add</button></div>
+      <div class="list">${M.metrics.map(m => `<button class="row" data-act="editMetric" data-id="${esc(m.id)}"><span class="grow"><b>${esc(m.name)}</b><small class="muted">${m.type === 'scale' ? '0 to 10 scale' : 'Number' + (m.unit ? ' in ' + esc(m.unit) : '')}</small></span>${ico('chev', 'chev')}</button>`).join('') || '<p class="row muted">No ratings yet.</p>'}</div>
+      <div class="section-head"><h2>Extra dose details</h2><button class="btn btn-ghost" data-act="newField">${ico('plus')}Add</button></div>
+      <div class="list">${M.fields.map(f => `<button class="row" data-act="editField" data-id="${esc(f.id)}"><span class="grow"><b>${esc(f.name)}</b><small class="muted">${f.type === 'number' ? 'Number' + (f.unit ? ' in ' + esc(f.unit) : '') : 'Text'}</small></span>${ico('chev', 'chev')}</button>`).join('') || '<p class="row muted">None. Add things like hours slept, water, or where you were.</p>'}</div>
+    </section>
+    <section class="section"><h3>Your data</h3>
+      <div class="card section">
+        <p style="font-size:.88rem">Backups are the only copy outside this journal. ${vault.enc ? 'The encrypted backup needs your current passcode to restore.' : ''}</p>
+        <div class="btn-row">${vault.enc ? '<button class="btn" data-act="exportEnc">Encrypted backup</button>' : ''}<button class="btn" data-act="exportPlain">Readable backup (JSON)</button><button class="btn" data-act="exportCsv">Doses as CSV</button><button class="btn" data-act="import">Restore a backup</button></div>
+        ${S.doses.some(d => d.example) || S.checkins.some(c => c.example) ? '<button class="btn btn-quiet" data-act="clearExamples">Remove example entries</button>' : ''}
+        <button class="btn" style="color:var(--danger)" data-act="wipe">Erase everything</button>
+      </div></section>
+    <p class="disclaimer">Onset Log is a personal record. Curves are estimates and the safety checks only know what you’ve entered. It is not medical advice.</p>
+  </div>`;
+}
+
+/* ---------- sheets ---------- */
+let sheetCtx = null;
+function openSheet(title, body, ctx = {}) { sheetCtx = ctx; $('#sheetTitle').textContent = title; $('#sheetBody').innerHTML = body; $('#sheet').hidden = false; document.body.classList.add('noscroll'); $('.sheet-panel').scrollTop = 0; ctx.after && ctx.after(); }
+function closeSheet() { $('#sheet').hidden = true; sheetCtx = null; document.body.classList.remove('noscroll'); }
+const subOptions = sel => {
+  const list = S.meta.substances.filter(s => !s.archived || s.id === sel).sort((a, b) => (b.pinned - a.pinned) || a.name.localeCompare(b.name));
+  return list.map(s => `<option value="${esc(s.id)}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)}${s.aka ? ' (' + esc(s.aka) + ')' : ''}</option>`).join('') + '<option value="__new">+ New substance…</option>';
+};
+
+function openDose(id, sid) {
+  const d = id ? S.doses.find(x => x.id === id) : null;
+  const s0 = sub(d ? d.sid : sid) || S.meta.substances.find(s => s.pinned && !s.archived) || S.meta.substances[0];
+  const v = d || { sid: s0.id, amt: s0.dose, t: Date.now(), form: '', stomach: '', notes: '', extra: {} };
+  openSheet(d ? 'Edit dose' : 'Log a dose', `
+    <div class="field"><label for="f_sid">Substance</label><select id="f_sid">${subOptions(v.sid)}</select><p class="hint" id="f_subnote"></p></div>
+    <div class="field"><label for="f_amt">Amount</label><div class="inline-unit"><input id="f_amt" type="number" inputmode="decimal" step="any" min="0" value="${esc(v.amt)}"><span id="f_unit">${esc(s0.unit)}</span></div><div class="chips" id="f_amtchips"></div></div>
+    <div class="field"><label for="f_time">Taken at</label><input id="f_time" type="datetime-local" value="${toLocalInput(v.t)}"><div class="chips">${[[0, 'Now'], [15, '15 min ago'], [30, '30 min ago'], [60, '1 h ago']].map(([m, l]) => `<button type="button" class="chip" data-act="setTime" data-v="${m}">${l}</button>`).join('')}</div></div>
+    <div class="safety-list" id="f_safety"></div>
+    <div class="field"><span class="lbl">Stomach</span><div class="radio-seg">${STOMACH.map(([k, l]) => `<label><input type="radio" name="f_stomach" value="${k}" ${v.stomach === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
+    <div class="field"><label for="f_form">Form</label><input id="f_form" type="text" list="formList" value="${esc(v.form)}" placeholder="Tablet, drink, liquid…"><datalist id="formList">${FORMS.map(f => `<option value="${f}">`).join('')}</datalist></div>
+    ${S.meta.fields.map(f => `<div class="field"><label for="f_x_${esc(f.id)}">${esc(f.name)}${f.unit ? ` (${esc(f.unit)})` : ''}</label><input id="f_x_${esc(f.id)}" type="${f.type === 'number' ? 'number' : 'text'}" ${f.type === 'number' ? 'inputmode="decimal" step="any"' : ''} value="${esc(v.extra?.[f.id] ?? '')}"></div>`).join('')}
+    <div class="field"><label for="f_notes">Notes</label><textarea id="f_notes" placeholder="Brand, what you ate, how you slept…">${esc(v.notes)}</textarea></div>
+    <button class="btn btn-primary btn-block" id="f_save" data-act="saveDose">${d ? 'Save changes' : 'Log dose'}</button>
+    ${d ? `<button class="btn btn-block" style="color:var(--danger)" data-act="delDose" data-id="${d.id}">Delete this dose</button>` : ''}
+  `, { type: 'dose', id: d?.id, after: () => { refreshDoseSub(false); refreshSafety(); } });
+}
+function refreshDoseSub(setAmt) {
+  const s = sub($('#f_sid').value); if (!s) return;
+  $('#f_unit').textContent = s.unit;
+  if (setAmt) $('#f_amt').value = s.dose;
+  const amts = [...new Set([s.dose / 2, s.dose, s.dose * 2].map(x => Math.round(x * 100) / 100))].filter(x => x > 0);
+  $('#f_amtchips').innerHTML = amts.map(a => `<button type="button" class="chip" data-act="setAmt" data-v="${a}">${fmtNum(a)} ${esc(s.unit)}</button>`).join('');
+  const k = marksOf(s);
+  $('#f_subnote').textContent = `Usually kicks in around ${fmtDur(k.onset)}, peaks at ${fmtDur(k.peak)}, lasts about ${fmtDur(k.end)}.` + (s.notes ? ' ' + s.notes : '');
+}
+function readDose() {
+  const extra = {}; S.meta.fields.forEach(f => { const el = $('#f_x_' + CSS.escape(f.id)); if (el && el.value !== '') extra[f.id] = f.type === 'number' ? num(el.value) : el.value; });
+  return { sid: $('#f_sid').value, amt: num($('#f_amt').value), t: new Date($('#f_time').value).getTime(), form: $('#f_form').value.trim(), stomach: ($('input[name=f_stomach]:checked') || {}).value || '', notes: $('#f_notes').value.trim(), extra };
+}
+function refreshSafety() {
+  const c = readDose(), hits = safetyCheck(c, sheetCtx?.id);
+  $('#f_safety').innerHTML = hits.map(alertHTML).join('');
+  const btn = $('#f_save'), risky = hits.some(h => h.level === 'danger' || h.level === 'warn');
+  btn.className = 'btn btn-block ' + (risky ? 'btn-danger' : 'btn-primary');
+  btn.textContent = risky ? (sheetCtx?.id ? 'Save anyway' : 'Log anyway') : (sheetCtx?.id ? 'Save changes' : 'Log dose');
+  return hits;
+}
+function saveDose() {
+  const c = readDose();
+  if (!sub(c.sid)) return toast('Pick a substance.');
+  if (!(c.amt > 0)) return toast('Enter an amount above zero.');
+  if (!Number.isFinite(c.t)) return toast('Enter the time you took it.');
+  const hits = safetyCheck(c, sheetCtx?.id).filter(h => h.level !== 'info');
+  const flags = hits.map(h => h.title);
+  const id = sheetCtx?.id;
+  if (id) {
+    const d = S.doses.find(x => x.id === id); const oldK = monthKey(d.t);
+    const keepMarks = d.sid === c.sid ? d.marks : {};
+    Object.assign(d, c, { marks: keepMarks, flags, example: false });
+    persist(oldK, monthKey(d.t));
+  } else {
+    const d = { id: uid(), ...c, marks: {}, flags };
+    S.doses.unshift(d); persist(monthKey(d.t));
+  }
+  S.doses.sort((a, b) => b.t - a.t);
+  closeSheet(); render();
+  const s = sub(c.sid);
+  toast(discreet() ? 'Saved' : `${id ? 'Updated' : 'Logged'} ${s.name} ${fmtAmt(c.amt, s)}`);
+}
+
+function openCheckin(id) {
+  const c = id ? S.checkins.find(x => x.id === id) : null;
+  const v = c || { t: Date.now(), vals: {}, notes: '' };
+  openSheet(c ? 'Edit check-in' : 'How do you feel?', `
+    <div class="field"><label for="c_time">Time</label><input id="c_time" type="datetime-local" value="${toLocalInput(v.t)}"></div>
+    <div class="card" style="padding:4px 14px">${S.meta.metrics.map(m => {
+      const val = v.vals?.[m.id];
+      return m.type === 'scale'
+        ? `<div class="metric-row"><label for="c_m_${esc(m.id)}">${esc(m.name)}</label><span class="val ${val == null ? 'unset' : ''}" id="c_v_${esc(m.id)}">${val == null ? 'skip' : val}</span><input type="range" min="0" max="10" step="1" id="c_m_${esc(m.id)}" data-metric="${esc(m.id)}" data-touched="${val == null ? '0' : '1'}" value="${val ?? 5}" aria-label="${esc(m.name)} from 0 to 10"></div>`
+        : `<div class="metric-row"><label for="c_m_${esc(m.id)}">${esc(m.name)}${m.unit ? ` (${esc(m.unit)})` : ''}</label><span></span><div class="numwrap"><input type="number" inputmode="decimal" step="any" id="c_m_${esc(m.id)}" value="${esc(val ?? '')}"></div></div>`;
+    }).join('') || '<p class="muted" style="padding:10px 0">Add ratings in Settings.</p>'}</div>
+    <p class="hint muted" style="font-size:.8rem">Drag a slider to rate it. Anything left on “skip” isn’t recorded.</p>
+    <div class="field"><label for="c_notes">Notes</label><textarea id="c_notes" placeholder="What you notice">${esc(v.notes)}</textarea></div>
+    <button class="btn btn-primary btn-block" data-act="saveCheckin">${c ? 'Save changes' : 'Save check-in'}</button>
+    ${c ? `<button class="btn btn-block" style="color:var(--danger)" data-act="delCheckin" data-id="${c.id}">Delete this check-in</button>` : ''}
+  `, { type: 'checkin', id: c?.id });
+}
+function saveCheckin() {
+  const t = new Date($('#c_time').value).getTime(); if (!Number.isFinite(t)) return toast('Enter a time.');
+  const vals = {};
+  S.meta.metrics.forEach(m => { const el = $('#c_m_' + CSS.escape(m.id)); if (!el) return; if (m.type === 'scale') { if (el.dataset.touched === '1') vals[m.id] = num(el.value); } else if (el.value !== '') vals[m.id] = num(el.value); });
+  const notes = $('#c_notes').value.trim();
+  if (!Object.keys(vals).length && !notes) return toast('Rate at least one thing or add a note.');
+  const id = sheetCtx?.id;
+  if (id) { const c = S.checkins.find(x => x.id === id); const oldK = monthKey(c.t); Object.assign(c, { t, vals, notes, example: false }); persist(oldK, monthKey(t)); }
+  else { S.checkins.unshift({ id: uid(), t, vals, notes }); persist(monthKey(t)); }
+  S.checkins.sort((a, b) => b.t - a.t);
+  closeSheet(); render(); toast('Check-in saved');
+}
+
+function curvePreview(s) {
+  const W = 380, H = 120, end = Math.max(s.dur * 60 * 1.4, s.tmax * 2, 60);
+  const X = m => 8 + m / end * (W - 16), Y = v => H - 18 - v * (H - 30);
+  const line = Array.from({ length: 121 }, (_, i) => { const m = end * i / 120; return `${i ? 'L' : 'M'}${X(m).toFixed(1)},${Y(shape(s, m)).toFixed(1)}`; }).join('');
+  const k = marksOf(s);
+  const ms = [['onset', k.onset], ['peak', k.peak], ['wearing off', k.wear], ['end', k.end]].map(([l, v], i) => `<line x1="${X(v)}" x2="${X(v)}" y1="8" y2="${H - 18}" stroke="var(--muted)" stroke-opacity=".35" stroke-dasharray="2 3"/><text x="${X(v) + 3}" y="${i % 2 ? 26 : 14}">${l} ${fmtDur(v)}</text>`).join('');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" aria-label="Curve preview">${ms}<path d="${line}L${X(end)},${Y(0)}L${X(0)},${Y(0)}Z" fill="${esc(s.color)}" fill-opacity=".15"/><path d="${line}" fill="none" stroke="${esc(s.color)}" stroke-width="2.4"/><line class="axis" x1="8" x2="${W - 8}" y1="${H - 18}" y2="${H - 18}"/><text x="8" y="${H - 4}">dose</text><text x="${W - 8}" y="${H - 4}" text-anchor="end">${fmtDur(end)}</text></svg>`;
+}
+function openSub(id, returnTo) {
+  const s = id ? sub(id) : { id: '', name: '', aka: '', unit: 'mg', dose: 1, ref: 1, onset: 30, tmax: 60, half: 4, dur: 6, maxSingle: 0, maxDaily: 0, interval: 0, tags: [], color: COLORS[S.meta.substances.length % COLORS.length], pinned: false, notes: '' };
+  const n = (idv, label, val, hint, step = 'any') => `<div class="field"><label for="${idv}">${label}</label><input id="${idv}" type="number" inputmode="decimal" step="${step}" min="0" value="${esc(val)}">${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
+  const used = id && S.doses.some(d => d.sid === id);
+  openSheet(id ? `Edit ${s.name}` : 'New substance', `
+    <div class="field"><label for="s_name">Name</label><input id="s_name" type="text" value="${esc(s.name)}" placeholder="e.g. Cetirizine, Matcha, Magnesium"></div>
+    <div class="grid2"><div class="field"><label for="s_aka">Also known as</label><input id="s_aka" type="text" value="${esc(s.aka)}" placeholder="Brand names"></div><div class="field"><label for="s_unit">Unit</label><input id="s_unit" type="text" list="unitList" value="${esc(s.unit)}"><datalist id="unitList">${['mg', 'mcg', 'g', 'ml', 'IU', 'drinks', 'cups', 'puffs', 'tablets'].map(u => `<option value="${u}">`).join('')}</datalist></div></div>
+    <div class="grid2">${n('s_dose', 'Usual dose', s.dose)}${n('s_ref', 'Reference dose', s.ref, 'The curve shows 100% at this dose’s peak.')}</div>
+    <div class="field"><span class="lbl">Curve preview</span><div id="s_preview">${curvePreview(s)}</div></div>
+    <div class="grid2">${n('s_onset', 'Onset (minutes)', s.onset)}${n('s_tmax', 'Time to peak (minutes)', s.tmax)}${n('s_half', 'Half-life (hours)', s.half)}${n('s_dur', 'Noticeable for (hours)', s.dur)}</div>
+    <h3 style="margin-top:6px">Safety limits</h3>
+    <div class="grid3">${n('s_maxSingle', 'Max per dose', s.maxSingle)}${n('s_maxDaily', 'Max per 24 h', s.maxDaily)}${n('s_interval', 'Min gap (h)', s.interval)}</div>
+    <p class="hint muted" style="font-size:.8rem">Use 0 for no limit. Follow the label or your prescriber’s instructions when they’re stricter.</p>
+    <div class="field"><label for="s_tags">Tags</label><input id="s_tags" type="text" value="${esc((s.tags || []).join(', '))}" placeholder="stimulant, sedating, nsaid…"><span class="hint">Comma separated. Used by combination warnings. Known tags: ${esc(knownTags().join(', '))}.</span></div>
+    <div class="field"><span class="lbl">Color</span><div class="swatches">${COLORS.map(c => `<label><input type="radio" name="s_color" value="${c}" ${c === s.color ? 'checked' : ''} aria-label="Color ${c}"><span style="--c:${c}"></span></label>`).join('')}</div></div>
+    <div class="field"><label for="s_notes">Notes</label><textarea id="s_notes">${esc(s.notes)}</textarea></div>
+    <label class="check"><input type="checkbox" id="s_pinned" ${s.pinned ? 'checked' : ''}><span>Show in Quick log</span></label>
+    <button class="btn btn-primary btn-block" data-act="saveSub">${id ? 'Save' : 'Add substance'}</button>
+    ${id ? `<button class="btn btn-block" style="color:var(--danger)" data-act="${used ? 'archiveSub' : 'delSub'}" data-id="${esc(id)}">${used ? (s.archived ? 'Restore from archive' : 'Archive (keeps your history)') : 'Delete'}</button>` : ''}
+  `, { type: 'sub', id, returnTo });
+}
+function knownTags() { return [...new Set([...S.meta.substances.flatMap(s => s.tags || []), ...S.meta.rules.flatMap(r => [r.a, r.b])].map(t => t.toLowerCase()))].sort(); }
+function readSub() {
+  return {
+    name: $('#s_name').value.trim(), aka: $('#s_aka').value.trim(), unit: $('#s_unit').value.trim() || 'mg',
+    dose: num($('#s_dose').value), ref: num($('#s_ref').value) || num($('#s_dose').value) || 1,
+    onset: num($('#s_onset').value), tmax: Math.max(1, num($('#s_tmax').value)), half: Math.max(0.05, num($('#s_half').value)), dur: Math.max(0.1, num($('#s_dur').value)),
+    maxSingle: num($('#s_maxSingle').value), maxDaily: num($('#s_maxDaily').value), interval: num($('#s_interval').value),
+    tags: $('#s_tags').value.split(',').map(t => t.trim().toLowerCase()).filter(Boolean),
+    color: ($('input[name=s_color]:checked') || {}).value || COLORS[0], notes: $('#s_notes').value.trim(), pinned: $('#s_pinned').checked
+  };
+}
+function saveSub() {
+  const v = readSub();
+  if (!v.name) return toast('Give it a name.');
+  if (!(v.dose > 0)) return toast('Enter a usual dose above zero.');
+  const id = sheetCtx?.id, ret = sheetCtx?.returnTo;
+  let s;
+  if (id) { s = sub(id); Object.assign(s, v); }
+  else { s = { id: uid(), archived: false, ...v }; S.meta.substances.push(s); }
+  persist('meta'); closeSheet();
+  if (ret === 'dose') { openDose(null, s.id); } else render();
+  toast(id ? 'Saved' : `Added ${s.name}`);
+}
+
+function openRule(id) {
+  const r = id ? S.meta.rules.find(x => x.id === id) : { a: '', b: '', level: 'warn', msg: '' };
+  const tl = `<datalist id="tagList">${knownTags().map(t => `<option value="${esc(t)}">`).join('')}</datalist>`;
+  openSheet(id ? 'Edit warning' : 'New combination warning', `
+    <p class="muted" style="font-size:.86rem">Warn me when something tagged A is in effect at the same time as something tagged B. Use the same tag twice to catch doubling up.</p>
+    <div class="grid2"><div class="field"><label for="r_a">Tag A</label><input id="r_a" type="text" list="tagList" value="${esc(r.a)}"></div><div class="field"><label for="r_b">Tag B</label><input id="r_b" type="text" list="tagList" value="${esc(r.b)}"></div></div>${tl}
+    <div class="field"><span class="lbl">Severity</span><div class="radio-seg"><label><input type="radio" name="r_level" value="warn" ${r.level !== 'danger' ? 'checked' : ''}><span>Caution</span></label><label><input type="radio" name="r_level" value="danger" ${r.level === 'danger' ? 'checked' : ''}><span>High</span></label></div></div>
+    <div class="field"><label for="r_msg">Message</label><textarea id="r_msg" placeholder="What to watch for">${esc(r.msg)}</textarea></div>
+    <button class="btn btn-primary btn-block" data-act="saveRule">Save</button>
+    ${id ? `<button class="btn btn-block" style="color:var(--danger)" data-act="delRule" data-id="${id}">Delete</button>` : ''}
+  `, { type: 'rule', id });
+}
+function openMetric(id) {
+  const m = id ? S.meta.metrics.find(x => x.id === id) : { name: '', type: 'scale', unit: '' };
+  openSheet(id ? 'Edit rating' : 'New rating', `
+    <div class="field"><label for="m_name">Name</label><input id="m_name" type="text" value="${esc(m.name)}" placeholder="e.g. Nausea, Headache, Blood pressure"></div>
+    <div class="field"><span class="lbl">Type</span><div class="radio-seg"><label><input type="radio" name="m_type" value="scale" ${m.type === 'scale' ? 'checked' : ''}><span>0 to 10 scale</span></label><label><input type="radio" name="m_type" value="number" ${m.type === 'number' ? 'checked' : ''}><span>Number</span></label></div></div>
+    <div class="field"><label for="m_unit">Unit (for numbers)</label><input id="m_unit" type="text" value="${esc(m.unit || '')}" placeholder="bpm, °F, mmHg"></div>
+    <button class="btn btn-primary btn-block" data-act="saveMetric">Save</button>
+    ${id ? `<button class="btn btn-block" style="color:var(--danger)" data-act="delMetric" data-id="${esc(id)}">Remove (past ratings stay in your backup)</button>` : ''}
+  `, { type: 'metric', id });
+}
+function openField(id) {
+  const f = id ? S.meta.fields.find(x => x.id === id) : { name: '', type: 'number', unit: '' };
+  openSheet(id ? 'Edit dose detail' : 'New dose detail', `
+    <div class="field"><label for="x_name">Name</label><input id="x_name" type="text" value="${esc(f.name)}" placeholder="e.g. Water (glasses), Location, Batch"></div>
+    <div class="field"><span class="lbl">Type</span><div class="radio-seg"><label><input type="radio" name="x_type" value="number" ${f.type === 'number' ? 'checked' : ''}><span>Number</span></label><label><input type="radio" name="x_type" value="text" ${f.type === 'text' ? 'checked' : ''}><span>Text</span></label></div></div>
+    <div class="field"><label for="x_unit">Unit (for numbers)</label><input id="x_unit" type="text" value="${esc(f.unit || '')}"></div>
+    <button class="btn btn-primary btn-block" data-act="saveField">Save</button>
+    ${id ? `<button class="btn btn-block" style="color:var(--danger)" data-act="delField" data-id="${esc(id)}">Remove</button>` : ''}
+  `, { type: 'field', id });
+}
+
+function openEmergency() {
+  const t = Date.now();
+  const recent = S.doses.filter(d => d.t > t - DAY && d.t <= t + 5 * MIN).sort((a, b) => b.t - a.t);
+  const totals = {}; recent.forEach(d => totals[d.sid] = (totals[d.sid] || 0) + d.amt);
+  const alerts = nowAlerts();
+  const summary = recent.map(d => { const s = sub(d.sid); return `${fmtTime(d.t)}  ${s?.name}  ${fmtAmt(d.amt, s)}`; }).join('\n');
+  openSheet('Safety & emergency', `
+    <div class="alert danger">${ico('warn')}<div><b>If someone may have taken too much</b>Call your local emergency number (911 in the US) for trouble breathing, seizures, chest pain, collapse or unresponsiveness.</div></div>
+    <div class="card section"><small>US Poison Help, free, 24/7</small><div class="phone">1-800-222-1222</div><div class="btn-row"><a class="btn btn-primary" href="tel:18002221222">Call</a><button class="btn" data-act="copy" data-v="1-800-222-1222">Copy number</button></div><small>Outside the US, use your local poison center or emergency number.</small></div>
+    ${alerts.length ? `<div class="section"><h3>Active warnings</h3>${alerts.map(alertHTML).join('')}</div>` : ''}
+    <div class="section"><div class="section-head"><h3>Taken in the last 24 hours</h3>${recent.length ? '<button class="btn btn-ghost" data-act="copySummary">Copy list</button>' : ''}</div>
+      ${recent.length ? `<div class="list">${recent.map(d => { const s = sub(d.sid); return `<div class="row"><span class="time">${fmtTime(d.t)}</span><span class="dot" style="--c:${esc(s?.color)}"></span><span class="grow"><b>${esc(s?.name)} · ${esc(fmtAmt(d.amt, s))}</b></span></div>`; }).join('')}</div>
+      <div class="card"><div class="kv">${Object.entries(totals).map(([sid, v]) => { const s = sub(sid); return `<span>${esc(s?.name)}</span><b>${esc(fmtAmt(v, s))}</b><small>${s?.maxDaily > 0 ? `limit ${esc(fmtAmt(s.maxDaily, s))}` : ''}</small>`; }).join('')}</div></div>` : '<p class="muted">Nothing logged in the last 24 hours.</p>'}
+      <textarea id="summaryText" hidden>${esc(summary)}</textarea>
+    </div>
+    <div class="field"><label for="e_notes">Emergency notes (allergies, conditions, prescriptions, who to call)</label><textarea id="e_notes" placeholder="Allergic to penicillin. Takes sertraline 50 mg daily.">${esc(S.meta.emergency.notes)}</textarea><span class="hint">Stays encrypted with the rest of your journal.</span></div>
+    <button class="btn btn-primary btn-block" data-act="saveEmergency">Save notes</button>
+    <p class="disclaimer">This screen shows real names and amounts even in discreet mode, so you can hand your phone to a responder.</p>
+  `, { type: 'emergency' });
+}
+
+function openChangePass() {
+  openSheet(vault.enc ? 'Change passcode' : 'Turn on encryption', `
+    ${vault.enc ? '<div class="field"><label for="cp0">Current passcode</label><input id="cp0" type="password" autocomplete="current-password"></div>' : '<p class="muted" style="font-size:.88rem">Your entries will be encrypted with this passcode before they’re saved. There’s no way to recover it if you forget it.</p>'}
+    <div class="field"><label for="cp1">New passcode</label><input id="cp1" type="password" autocomplete="new-password"></div>
+    <div class="field"><label for="cp2">Repeat new passcode</label><input id="cp2" type="password" autocomplete="new-password"></div>
+    <p class="err" id="cpErr"></p>
+    <button class="btn btn-primary btn-block" data-act="savePass">${vault.enc ? 'Change passcode' : 'Encrypt my journal'}</button>
+  `, { type: 'pass' });
+}
+async function savePass() {
+  const err = $('#cpErr'), p1 = $('#cp1').value, p2 = $('#cp2').value;
+  if (p1.length < 4) return err.textContent = 'Use at least 4 characters.';
+  if (p1 !== p2) return err.textContent = 'The new passcodes don’t match.';
+  err.textContent = 'Working…';
+  if (vault.enc) {
+    try { const k0 = await deriveKey($('#cp0').value, unb64(vault.salt), vault.iter || ITER); await decrypt(k0, vault.check); }
+    catch { return err.textContent = 'Current passcode isn’t right.'; }
+  }
+  clearTimeout(saveTimer); await flush();
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const k = await deriveKey(p1, salt, ITER);
+  const nv = { v: 1, enc: true, salt: b64(salt), iter: ITER, check: await encrypt(k, { ok: 'onset' }) };
+  const prevKey = key, prevVault = vault;
+  key = k; vault = nv;
+  try {
+    for (const mk of ['meta', ...allMonthKeys()]) await store.put(mk, await pack(mk === 'meta' ? S.meta : monthData(mk)));
+    await store.put('vault', nv);
+  } catch (e) { key = prevKey; vault = prevVault; return err.textContent = 'Couldn’t save. Check your connection and try again.'; }
+  closeSheet(); render(); toast('Passcode set. Your journal is encrypted.');
+}
+
+/* ---------- export / import ---------- */
+async function deliver(filename, data, mime) {
+  try {
+    if (window.claude && typeof window.claude.use === 'function') {
+      const dl = await claude.use('downloads');
+      if (dl) { const r = await dl.save({ filename, data }); toast(r?.status === 'saved' ? 'Saved' : 'Sent to your downloads'); return; }
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: mime })); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Saved'); return;
+    }
+  } catch (e) { if (e && e.code === 'declined') return toast('Save cancelled'); }
+  openSheet('Your backup', `<p class="muted" style="font-size:.88rem">Saving a file isn’t available here. Copy this text and keep it somewhere private.</p><textarea id="exportText" readonly rows="10" style="font-family:var(--f-mono);font-size:12px">${esc(data)}</textarea><button class="btn btn-primary btn-block" data-act="copyExport">Copy</button>`, { type: 'export' });
+}
+const stamp = () => new Date().toISOString().slice(0, 10);
+async function exportEnc() {
+  clearTimeout(saveTimer); await flush();
+  const docs = { meta: await pack(S.meta) }; for (const mk of allMonthKeys()) docs[mk] = await pack(monthData(mk));
+  await deliver(`onset-log-encrypted-${stamp()}.json`, JSON.stringify({ app: 'onset-log', v: 1, kind: 'encrypted', exported: new Date().toISOString(), vault: { salt: vault.salt, iter: vault.iter, check: vault.check }, docs }), 'application/json');
+}
+async function exportPlain() { await deliver(`onset-log-${stamp()}.json`, JSON.stringify({ app: 'onset-log', v: 1, kind: 'plain', exported: new Date().toISOString(), meta: S.meta, doses: S.doses, checkins: S.checkins }, null, 1), 'application/json'); }
+async function exportCsv() {
+  const q = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const f = S.meta.fields;
+  const rows = [['time', 'substance', 'amount', 'unit', 'form', 'stomach', 'felt_min', 'peak_min', 'wore_off_min', 'warnings', 'notes', ...f.map(x => x.name)]];
+  [...S.doses].sort((a, b) => a.t - b.t).forEach(d => { const s = sub(d.sid) || {}; rows.push([new Date(d.t).toISOString(), s.name, d.amt, s.unit, d.form, d.stomach, d.marks?.onset ?? '', d.marks?.peak ?? '', d.marks?.end ?? '', (d.flags || []).join('; '), d.notes, ...f.map(x => d.extra?.[x.id] ?? '')]); });
+  await deliver(`onset-log-doses-${stamp()}.csv`, rows.map(r => r.map(q).join(',')).join('\n'), 'text/csv');
+}
+function openImport() {
+  openSheet('Restore a backup', `
+    <p class="muted" style="font-size:.88rem">Entries from the backup are merged into this journal. Entries with the same ID are replaced by the backup’s copy.</p>
+    <div class="field"><label for="imFile">Backup file</label><input id="imFile" type="file" accept=".json,application/json"></div>
+    <div class="field"><label for="imText">Or paste the backup text</label><textarea id="imText" rows="5" style="font-family:var(--f-mono);font-size:12px"></textarea></div>
+    <div class="field" id="imPassWrap" hidden><label for="imPass">Passcode used when this backup was made</label><input id="imPass" type="password"></div>
+    <p class="err" id="imErr"></p>
+    <button class="btn btn-primary btn-block" data-act="doImport">Restore</button>`, { type: 'import' });
+  $('#imFile').addEventListener('change', async e => { const f = e.target.files[0]; if (f) { $('#imText').value = await f.text(); checkImportKind(); } });
+  $('#imText').addEventListener('input', checkImportKind);
+}
+function checkImportKind() { try { const j = JSON.parse($('#imText').value); $('#imPassWrap').hidden = j.kind !== 'encrypted'; } catch { } }
+async function doImport() {
+  const err = $('#imErr'); let j;
+  try { j = JSON.parse($('#imText').value); } catch { return err.textContent = 'That isn’t a valid backup. Paste the whole file contents.'; }
+  if (j.app !== 'onset-log') return err.textContent = 'This doesn’t look like an Onset Log backup.';
+  let data;
+  try {
+    if (j.kind === 'encrypted') {
+      err.textContent = 'Decrypting…';
+      const k = await deriveKey($('#imPass').value, unb64(j.vault.salt), j.vault.iter || ITER);
+      await decrypt(k, j.vault.check);
+      const meta = await decrypt(k, j.docs.meta); const doses = [], checkins = [];
+      for (const [dk, dv] of Object.entries(j.docs)) if (dk.startsWith('m-')) { const m = await decrypt(k, dv); doses.push(...(m.doses || [])); checkins.push(...(m.checkins || [])); }
+      data = { meta, doses, checkins };
+    } else data = { meta: j.meta, doses: j.doses || [], checkins: j.checkins || [] };
+  } catch { return err.textContent = 'Couldn’t decrypt. Check the passcode for that backup.'; }
+  const mergeBy = (a, b) => { const m = new Map(a.map(x => [x.id, x])); b.forEach(x => x && x.id && m.set(x.id, x)); return [...m.values()]; };
+  S.doses = mergeBy(S.doses, data.doses).sort((a, b) => b.t - a.t);
+  S.checkins = mergeBy(S.checkins, data.checkins).sort((a, b) => b.t - a.t);
+  if (data.meta) { ['substances', 'rules', 'metrics', 'fields'].forEach(k => { if (Array.isArray(data.meta[k])) S.meta[k] = mergeBy(S.meta[k], data.meta[k]); }); if (data.meta.emergency?.notes && !S.meta.emergency.notes) S.meta.emergency.notes = data.meta.emergency.notes; }
+  persist('meta', ...allMonthKeys()); closeSheet(); render();
+  toast(`Restored ${data.doses.length} doses and ${data.checkins.length} check-ins`);
+}
+function openWipe(fromLock) {
+  openSheet('Erase everything', `
+    <div class="alert danger">${ico('warn')}<div><b>This can’t be undone</b>Every dose, check-in, substance and setting in this journal will be permanently deleted. Export a backup first if you might want it later.</div></div>
+    <div class="field"><label for="wipeTxt">Type ERASE to confirm</label><input id="wipeTxt" type="text" autocapitalize="characters" autocomplete="off"></div>
+    <button class="btn btn-danger btn-block" data-act="doWipe">Erase permanently</button>`, { type: 'wipe', fromLock });
+}
+async function doWipe() {
+  if ($('#wipeTxt').value.trim().toUpperCase() !== 'ERASE') return toast('Type ERASE to confirm.');
+  clearTimeout(saveTimer); pending.clear();
+  try { const docs = await store.all(); for (const k of Object.keys(docs)) await store.del(k); }
+  catch { return toast('Couldn’t erase. Check your connection and try again.'); }
+  S = null; key = null; vault = null; closeSheet(); showSetup(); toast('Erased');
+}
+
+/* ---------- actions ---------- */
+const ACT = {
+  tab: el => { view = el.dataset.v; render(); window.scrollTo(0, 0); },
+  closeSheet: () => closeSheet(),
+  retryBoot: () => boot(),
+  setupNoPass: async () => { if (!confirmTwice('setupNoPass', 'Tap again to continue without encryption')) return; await createVault(null, $('#ex')?.checked); },
+  forgot: () => openWipe(true),
+  lock: () => lockNow(),
+  toggleDiscreet: () => { S.meta.settings.discreet = !S.meta.settings.discreet; persist('meta'); render(); toast(S.meta.settings.discreet ? 'Discreet mode on' : 'Discreet mode off'); },
+  emergency: () => openEmergency(),
+  logDose: el => openDose(null, el.dataset.sid),
+  checkin: () => openCheckin(),
+  editDose: el => openDose(el.dataset.id),
+  editCheckin: el => openCheckin(el.dataset.id),
+  saveDose: () => saveDose(),
+  saveCheckin: () => saveCheckin(),
+  delDose: el => { if (!confirmTwice('del' + el.dataset.id, 'Tap again to delete')) return; const d = S.doses.find(x => x.id === el.dataset.id); S.doses = S.doses.filter(x => x !== d); persist(monthKey(d.t)); closeSheet(); render(); toast('Dose deleted'); },
+  delCheckin: el => { if (!confirmTwice('del' + el.dataset.id, 'Tap again to delete')) return; const c = S.checkins.find(x => x.id === el.dataset.id); S.checkins = S.checkins.filter(x => x !== c); persist(monthKey(c.t)); closeSheet(); render(); toast('Check-in deleted'); },
+  setTime: el => { $('#f_time').value = toLocalInput(Date.now() - num(el.dataset.v) * MIN); refreshSafety(); },
+  setAmt: el => { $('#f_amt').value = el.dataset.v; refreshSafety(); },
+  mark: el => {
+    const d = S.doses.find(x => x.id === el.dataset.id), k = el.dataset.k; d.marks = d.marks || {};
+    if (d.marks[k] != null) { delete d.marks[k]; toast('Mark cleared'); }
+    else { d.marks[k] = Math.max(0, Math.round((Date.now() - d.t) / MIN)); toast(`${{ onset: 'Onset', peak: 'Peak', end: 'Wore off' }[k]} marked at ${fmtDur(d.marks[k])}`); }
+    persist(monthKey(d.t)); render();
+  },
+  span: el => { S.meta.settings.span = num(el.dataset.v); persist('meta'); render(); },
+  clearExamples: () => { const ks = allMonthKeys(); S.doses = S.doses.filter(d => !d.example); S.checkins = S.checkins.filter(c => !c.example); persist(...ks); render(); toast('Examples removed'); },
+  jfilter: el => { journalFilter = el.dataset.v; render(); },
+  jmore: () => { journalLimit += 200; render(); },
+  isub: el => { insightSub = el.dataset.v; render(); },
+  applyTiming: el => {
+    const s = sub(el.dataset.v), doses = S.doses.filter(d => d.sid === s.id);
+    const md = k => { const a = doses.map(d => d.marks?.[k]).filter(v => v != null); return a.length >= 2 ? median(a) : null; };
+    const o = md('onset'), p = md('peak'), e = md('end');
+    if (o != null) s.onset = Math.round(o); if (p != null) s.tmax = Math.round(p); if (e != null) s.dur = Math.round(e / 6) / 10;
+    if (s.onset > s.tmax) s.tmax = s.onset + 5;
+    modelCache.clear(); persist('meta'); render(); toast(`${s.name} now uses your timings`);
+  },
+  newSub: () => openSub(null),
+  editSub: el => openSub(el.dataset.id),
+  saveSub: () => saveSub(),
+  delSub: el => { if (!confirmTwice('dels' + el.dataset.id, 'Tap again to delete')) return; S.meta.substances = S.meta.substances.filter(s => s.id !== el.dataset.id); persist('meta'); closeSheet(); render(); },
+  archiveSub: el => { const s = sub(el.dataset.id); s.archived = !s.archived; if (s.archived) s.pinned = false; persist('meta'); closeSheet(); render(); toast(s.archived ? 'Archived' : 'Restored'); },
+  newRule: () => openRule(null), editRule: el => openRule(el.dataset.id),
+  saveRule: () => {
+    const a = $('#r_a').value.trim().toLowerCase(), b = $('#r_b').value.trim().toLowerCase(), msg = $('#r_msg').value.trim(), level = ($('input[name=r_level]:checked') || {}).value || 'warn';
+    if (!a || !b) return toast('Enter both tags.'); if (!msg) return toast('Write a short message.');
+    const id = sheetCtx.id; if (id) Object.assign(S.meta.rules.find(r => r.id === id), { a, b, msg, level }); else S.meta.rules.push({ id: uid(), a, b, msg, level });
+    persist('meta'); closeSheet(); render(); toast('Warning saved');
+  },
+  delRule: el => { if (!confirmTwice('delr' + el.dataset.id, 'Tap again to delete')) return; S.meta.rules = S.meta.rules.filter(r => r.id !== el.dataset.id); persist('meta'); closeSheet(); render(); },
+  newMetric: () => openMetric(null), editMetric: el => openMetric(el.dataset.id),
+  saveMetric: () => {
+    const name = $('#m_name').value.trim(); if (!name) return toast('Give it a name.');
+    const type = ($('input[name=m_type]:checked') || {}).value || 'scale', unit = $('#m_unit').value.trim(), id = sheetCtx.id;
+    if (id) Object.assign(S.meta.metrics.find(m => m.id === id), { name, type, unit }); else S.meta.metrics.push({ id: uid(), name, type, unit });
+    persist('meta'); closeSheet(); render();
+  },
+  delMetric: el => { S.meta.metrics = S.meta.metrics.filter(m => m.id !== el.dataset.id); persist('meta'); closeSheet(); render(); },
+  newField: () => openField(null), editField: el => openField(el.dataset.id),
+  saveField: () => {
+    const name = $('#x_name').value.trim(); if (!name) return toast('Give it a name.');
+    const type = ($('input[name=x_type]:checked') || {}).value || 'number', unit = $('#x_unit').value.trim(), id = sheetCtx.id;
+    if (id) Object.assign(S.meta.fields.find(f => f.id === id), { name, type, unit }); else S.meta.fields.push({ id: uid(), name, type, unit });
+    persist('meta'); closeSheet(); render();
+  },
+  delField: el => { S.meta.fields = S.meta.fields.filter(f => f.id !== el.dataset.id); persist('meta'); closeSheet(); render(); },
+  saveEmergency: () => { S.meta.emergency.notes = $('#e_notes').value; persist('meta'); closeSheet(); toast('Notes saved'); },
+  copy: el => copyText(el.dataset.v),
+  copySummary: () => copyText($('#summaryText').value),
+  copyExport: () => { const t = $('#exportText'); t.select(); copyText(t.value); },
+  changePass: () => openChangePass(), savePass: () => savePass(),
+  exportEnc: () => exportEnc(), exportPlain: () => exportPlain(), exportCsv: () => exportCsv(),
+  import: () => openImport(), doImport: () => doImport(),
+  wipe: () => openWipe(false), doWipe: () => doWipe()
+};
+let confirmKey = null, confirmTimer;
+function confirmTwice(k, msg) { if (confirmKey === k) { confirmKey = null; return true; } confirmKey = k; toast(msg); clearTimeout(confirmTimer); confirmTimer = setTimeout(() => confirmKey = null, 3500); return false; }
+async function copyText(text) { try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Copy isn’t available here. Select the text and copy it.'); } }
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  if (e.target === $('#sheet')) return;
+  const fn = ACT[el.dataset.act]; if (!fn) return;
+  if (el.tagName === 'A' && el.getAttribute('href')?.startsWith('tel:')) return;
+  e.preventDefault(); fn(el);
+});
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (sheetCtx?.type === 'dose' && t.closest('#sheetBody')) { if (t.id === 'f_sid') return; refreshSafety(); }
+  if (sheetCtx?.type === 'sub' && t.closest('#sheetBody')) { const v = readSub(); $('#s_preview').innerHTML = curvePreview({ ...v, color: v.color }); }
+  if (t.dataset.metric) { t.dataset.touched = '1'; const o = $('#c_v_' + CSS.escape(t.dataset.metric)); o.textContent = t.value; o.classList.remove('unset'); }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'f_sid') { if (t.value === '__new') { openSub(null, 'dose'); return; } refreshDoseSub(true); refreshSafety(); }
+  if (t.name === 'f_stomach') refreshSafety();
+  if (t.name === 's_color' && sheetCtx?.type === 'sub') $('#s_preview').innerHTML = curvePreview(readSub());
+  if (t.id === 'jsub') { journalSub = t.value; render(); }
+  if (t.id === 'imetric') { insightMetric = t.value; render(); }
+  if (t.id === 'showArch') { showArchived = t.checked; render(); }
+  if (t.id === 'autoLock') { S.meta.settings.autoLock = num(t.value); persist('meta'); toast('Saved'); }
+  if (t.id === 'discreetBox') { S.meta.settings.discreet = t.checked; persist('meta'); render(); }
+  if (t.id === 'bedtime') { S.meta.settings.bedtime = t.value; persist('meta'); toast('Saved'); }
+});
+
+/* auto-lock, live refresh, cross-device refresh */
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => lastActive = Date.now(), { passive: true }));
+function checkAutoLock() { if (S && vault?.enc && key && S.meta.settings.autoLock > 0 && Date.now() - lastActive > S.meta.settings.autoLock * MIN) lockNow(); }
+setInterval(() => { checkAutoLock(); if (S && view === 'now' && $('#sheet').hidden && !document.hidden) render(); }, 30000);
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) { hiddenAt = Date.now(); if (pending.size) { clearTimeout(saveTimer); flush(); } return; }
+  checkAutoLock();
+  if (S && Date.now() - hiddenAt > 60000 && !pending.size && !flushing && $('#sheet').hidden) {
+    try { const docs = await store.all(); if (docs.vault && JSON.stringify(docs.vault.check) === JSON.stringify(vault.check)) { S = await loadAll(docs); render(); } } catch { }
+  }
+});
+window.addEventListener('pagehide', () => { if (pending.size) flush(); });
+
+boot();
+</script>
