@@ -1,19 +1,32 @@
 #!/bin/sh
 # Builds the installable web app into dist/ from index.html (which is also the claude.ai artifact body).
-#   ./build.sh            -> dist/
-#   ./build.sh --vercel   -> dist/, then copies it to the Vercel site at /onset/
+# Vercel runs this on every push (see vercel.json). Locally: ./build.sh
 set -e
 cd "$(dirname "$0")"
 OUT=dist
-VERCEL_DIR="${VERCEL_DIR:-/Users/gabrielhusain/Documents/Proj/vercelSite/public/onset}"
+mkdir -p "$OUT"
+for f in "$OUT"/*; do [ -f "$f" ] && rm "$f"; done
 
-rm -rf "$OUT" && mkdir -p "$OUT"
-VERSION=$(cat index.html assets/*.png | shasum | cut -c1-10)
+hash() { if command -v shasum >/dev/null 2>&1; then shasum; else sha1sum; fi; }
+VERSION=$(cat index.html assets/*.png | hash | cut -c1-10)
 
-# index.html: a full document around the artifact body, plus install metadata and service worker registration
+# Strict Content Security Policy: only this app's own files may load or run. The app cannot contact any
+# other site, embed anything, or submit forms. (vercel.json sends the same policy as an HTTP header.)
+CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
+
+# Split index.html: page markup goes to index.html, the inline <script> becomes app.js (so no inline script is allowed to run).
+awk -v out="$OUT/app.js" '
+  /^<script>$/ { inscript = 1; next }
+  /^<\/script>$/ && inscript { inscript = 0; print "<script src=\"app.js\"></script>"; next }
+  inscript { print > out; next }
+  { print }
+' index.html > "$OUT/body.html"
+if [ ! -s "$OUT/app.js" ]; then echo "build failed: no <script> block found in index.html" >&2; exit 1; fi
+
 {
-cat <<'HEAD'
+cat <<HEAD
 <!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="$CSP">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -29,16 +42,17 @@ cat <<'HEAD'
 <style>:root{color-scheme:light dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 </head><body>
 HEAD
-cat index.html
-cat <<'TAIL'
-<script>
+cat "$OUT/body.html"
+echo '<script src="register-sw.js"></script>'
+echo '</body></html>'
+} > "$OUT/index.html"
+rm "$OUT/body.html"
+
+cat > "$OUT/register-sw.js" <<'JS'
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js').catch(function () {});
 }
-</script>
-</body></html>
-TAIL
-} > "$OUT/index.html"
+JS
 
 cp assets/icon-180.png assets/icon-192.png assets/icon-512.png assets/icon-maskable-512.png assets/favicon-32.png "$OUT/"
 
@@ -61,35 +75,29 @@ cat > "$OUT/manifest.webmanifest" <<'JSON'
 }
 JSON
 
-# Service worker: the page is fetched fresh when online (3 s limit) and from cache when offline.
+# Service worker: caches only the app's own files (never journal data). Pages load fresh when online
+# (3 s limit) and from cache when offline. Requests to other origins are never touched.
 cat > "$OUT/sw.js" <<JS
 const CACHE = 'onset-$VERSION';
-const SHELL = ['index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'favicon-32.png'];
+const SHELL = ['index.html', 'app.js', 'register-sw.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('onset-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  if (req.mode === 'navigate') {
-    e.respondWith((async () => {
-      const cache = await caches.open(CACHE);
-      try {
-        const res = await Promise.race([fetch(req), new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 3000))]);
-        if (res.ok) { cache.put('index.html', res.clone()); return res; }
-        throw new Error('bad');
-      } catch (err) { return (await cache.match('index.html')) || Response.error(); }
-    })());
-    return;
-  }
-  e.respondWith(caches.match(req).then(hit => hit || fetch(req)));
+  const fresh = async () => {
+    const cache = await caches.open(CACHE);
+    const path = new URL(req.url).pathname.split('/').pop() || 'index.html';
+    const name = req.mode === 'navigate' ? 'index.html' : path;
+    try {
+      const res = await Promise.race([fetch(req), new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 3000))]);
+      if (res.ok && SHELL.includes(name)) cache.put(name, res.clone());
+      if (res.ok) return res;
+      throw new Error('bad');
+    } catch (err) { return (await cache.match(name)) || Response.error(); }
+  };
+  e.respondWith(fresh());
 });
 JS
 
 echo "built $OUT/ (version $VERSION)"
-
-if [ "$1" = "--vercel" ]; then
-  mkdir -p "$VERCEL_DIR"
-  rm -f "$VERCEL_DIR"/*
-  cp "$OUT"/* "$VERCEL_DIR"/
-  echo "copied to $VERCEL_DIR"
-fi

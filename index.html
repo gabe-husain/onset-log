@@ -388,7 +388,7 @@ async function deriveKey(pass, salt, iter) {
 }
 async function encrypt(k, obj) { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new TextEncoder().encode(JSON.stringify(obj)))); return { iv: b64(iv), ct: b64(ct) }; }
 async function decrypt(k, box) { const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, k, unb64(box.ct)); return JSON.parse(new TextDecoder().decode(pt)); }
-const pack = async obj => vault.enc ? encrypt(key, obj) : { plain: obj };
+const pack = async obj => (vault.enc || vault.dev) ? encrypt(key, obj) : { plain: obj };
 const unpack = async doc => doc.plain !== undefined ? doc.plain : decrypt(key, doc);
 
 /* ---------- storage: private per-person cloud space when available, else this browser ---------- */
@@ -436,25 +436,72 @@ async function flush() {
   flushing = false;
 }
 function setSaveState(s) { saveState = s; const el = $('#saveState'); if (el) { el.className = 'save-state ' + s; el.textContent = saveLabel(); } }
-const saveLabel = () => saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved yet, retrying' : (vault?.enc ? 'Encrypted & saved' : 'Saved');
+function noMemory(root) { $$('input:not([type=password]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),textarea', root).forEach(el => { el.setAttribute('autocomplete', 'off'); el.setAttribute('spellcheck', 'false'); el.setAttribute('autocorrect', 'off'); }); }
+const saveLabel = () => saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved yet, retrying' : (vault?.enc || vault?.dev ? 'Encrypted & saved' : 'Saved');
 const allMonthKeys = () => [...new Set([...S.doses.map(d => monthKey(d.t)), ...S.checkins.map(c => monthKey(c.t))])];
 
+/* ---------- sanitizing: every record loaded or imported is rebuilt from known fields and types ---------- */
+const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const cId = v => typeof v === 'string' && ID_RE.test(v) ? v : uid();
+const cStr = (v, max = 2000) => typeof v === 'string' ? v.slice(0, max) : '';
+const cNum = (v, d = 0) => { const n = typeof v === 'number' ? v : parseFloat(v); return Number.isFinite(n) ? n : d; };
+const cColor = v => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : COLORS[0];
+const cList = (v, fn, max = 5000) => Array.isArray(v) ? v.slice(0, max).map(fn).filter(Boolean) : [];
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+function cDose(d) {
+  if (!isObj(d)) return null; const t = cNum(d.t, NaN); if (!Number.isFinite(t)) return null;
+  const marks = {}; if (isObj(d.marks)) ['onset', 'peak', 'end'].forEach(k => { if (d.marks[k] != null && Number.isFinite(+d.marks[k])) marks[k] = +d.marks[k]; });
+  const extra = {}; if (isObj(d.extra)) Object.entries(d.extra).slice(0, 50).forEach(([k, v]) => { if (ID_RE.test(k)) extra[k] = typeof v === 'number' && Number.isFinite(v) ? v : cStr(v, 500); });
+  return { id: cId(d.id), sid: cId(d.sid), amt: Math.max(0, cNum(d.amt)), t, form: cStr(d.form, 80), stomach: ['', 'empty', 'light', 'full'].includes(d.stomach) ? d.stomach : '', notes: cStr(d.notes), extra, marks, flags: cList(d.flags, f => cStr(f, 200), 10), example: d.example === true };
+}
+function cCheckin(c) {
+  if (!isObj(c)) return null; const t = cNum(c.t, NaN); if (!Number.isFinite(t)) return null;
+  const vals = {}; if (isObj(c.vals)) Object.entries(c.vals).slice(0, 50).forEach(([k, v]) => { if (ID_RE.test(k) && Number.isFinite(+v)) vals[k] = +v; });
+  return { id: cId(c.id), t, vals, notes: cStr(c.notes), example: c.example === true };
+}
+function cSub(s) {
+  if (!isObj(s)) return null;
+  return { id: cId(s.id), name: cStr(s.name, 80) || 'Unnamed', aka: cStr(s.aka, 120), unit: cStr(s.unit, 20) || 'mg', dose: Math.max(0, cNum(s.dose, 1)), ref: Math.max(0, cNum(s.ref, 1)), onset: Math.max(0, cNum(s.onset, 30)), tmax: Math.max(1, cNum(s.tmax, 60)), half: Math.max(0.05, cNum(s.half, 4)), dur: Math.max(0.1, cNum(s.dur, 6)), maxSingle: Math.max(0, cNum(s.maxSingle)), maxDaily: Math.max(0, cNum(s.maxDaily)), interval: Math.max(0, cNum(s.interval)), tags: cList(s.tags, t => cStr(t, 40).toLowerCase() || null, 20), color: cColor(s.color), notes: cStr(s.notes, 1000), pinned: s.pinned === true, archived: s.archived === true };
+}
+const cRule = r => isObj(r) && cStr(r.a) && cStr(r.b) ? { id: cId(r.id), a: cStr(r.a, 40).toLowerCase(), b: cStr(r.b, 40).toLowerCase(), level: r.level === 'danger' ? 'danger' : 'warn', msg: cStr(r.msg, 500) } : null;
+const cMetric = m => isObj(m) ? { id: cId(m.id), name: cStr(m.name, 60) || 'Rating', type: m.type === 'number' ? 'number' : 'scale', unit: cStr(m.unit, 20) } : null;
+const cField = f => isObj(f) ? { id: cId(f.id), name: cStr(f.name, 60) || 'Detail', type: f.type === 'text' ? 'text' : 'number', unit: cStr(f.unit, 20) } : null;
+function cMeta(m) {
+  const def = defaultMeta(); if (!isObj(m)) return def;
+  const st = isObj(m.settings) ? m.settings : {};
+  return {
+    v: 1,
+    substances: Array.isArray(m.substances) ? cList(m.substances, cSub) : def.substances,
+    rules: Array.isArray(m.rules) ? cList(m.rules, cRule) : def.rules,
+    metrics: Array.isArray(m.metrics) ? cList(m.metrics, cMetric) : def.metrics,
+    fields: Array.isArray(m.fields) ? cList(m.fields, cField) : def.fields,
+    settings: { autoLock: [0, 1, 5, 15, 60].includes(+st.autoLock) ? +st.autoLock : def.settings.autoLock, discreet: st.discreet === true, bedtime: /^\d{2}:\d{2}$/.test(st.bedtime) ? st.bedtime : (st.bedtime === '' ? '' : def.settings.bedtime), span: [18, 36].includes(+st.span) ? +st.span : 18 },
+    emergency: { notes: cStr(isObj(m.emergency) ? m.emergency.notes : '', 4000) }
+  };
+}
+
 async function loadAll(docs) {
-  const meta = docs.meta ? await unpack(docs.meta) : defaultMeta();
-  const def = defaultMeta();
-  meta.settings = { ...def.settings, ...(meta.settings || {}) };
-  meta.emergency = { ...def.emergency, ...(meta.emergency || {}) };
-  ['substances', 'rules', 'metrics', 'fields'].forEach(k => { if (!Array.isArray(meta[k])) meta[k] = def[k]; });
+  const meta = cMeta(docs.meta ? await unpack(docs.meta) : null);
   const doses = [], checkins = [];
   for (const [k, v] of Object.entries(docs)) {
     if (!k.startsWith('m-')) continue;
     const m = await unpack(v);
-    (m.doses || []).forEach(d => doses.push(d));
-    (m.checkins || []).forEach(c => checkins.push(c));
+    cList(m && m.doses, cDose).forEach(d => doses.push(d));
+    cList(m && m.checkins, cCheckin).forEach(c => checkins.push(c));
   }
   doses.sort((a, b) => b.t - a.t); checkins.sort((a, b) => b.t - a.t);
   return { meta, doses, checkins };
 }
+
+/* ---------- device key: a non-extractable AES key kept by the browser (on Apple devices WebKit wraps it with the Keychain) ---------- */
+function idbOpen() { return new Promise((res, rej) => { const r = indexedDB.open('onset-keys', 1); r.onupgradeneeded = () => r.result.createObjectStore('keys'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function idbDo(mode, fn) { const db = await idbOpen(); return new Promise((res, rej) => { const tx = db.transaction('keys', mode); const req = fn(tx.objectStore('keys')); tx.oncomplete = () => { db.close(); res(req && req.result); }; tx.onerror = () => { db.close(); rej(tx.error); }; }); }
+async function deviceKey(create) {
+  let k = await idbDo('readonly', s => s.get('device'));
+  if (!k && create) { k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); await idbDo('readwrite', s => s.put(k, 'device')); }
+  return k || null;
+}
+async function deviceVault() { key = await deviceKey(true); return { v: 1, enc: false, dev: true, check: await encrypt(key, { ok: 'onset' }) }; }
 
 /* ---------- boot / lock / setup ---------- */
 async function boot() {
@@ -466,12 +513,27 @@ async function boot() {
   vault = docs.vault || null;
   if (!vault) return showSetup();
   if (vault.enc) return showUnlock();
-  try { S = await loadAll(docs); showMain(); } catch (e) { showLockMessage('Your data couldn’t be read', 'The saved data looks damaged. Restore from a backup in Settings after starting over.', true); }
+  try {
+    if (vault.dev) {
+      key = await deviceKey(false);
+      if (!key) return showLockMessage('This device’s key is missing', 'Your journal is encrypted with a key stored by this browser, and that key has been cleared. Erase and start over, then restore a backup if you have one.', false, true);
+      await decrypt(key, vault.check);
+      S = await loadAll(docs);
+    } else {
+      S = await loadAll(docs);
+      if (store.kind === 'local') {
+        // Older unencrypted on-device journal: move it to device-key encryption.
+        try { vault = await deviceVault(); for (const mk of ['meta', ...allMonthKeys()]) await store.put(mk, await pack(mk === 'meta' ? S.meta : monthData(mk))); await store.put('vault', vault); }
+        catch (e) { key = null; vault = { v: 1, enc: false }; }
+      }
+    }
+    showMain();
+  } catch (e) { showLockMessage('Your data couldn’t be read', 'The saved data looks damaged. Restore from a backup in Settings after starting over.', true); }
 }
 const brandHTML = sub => `<div class="brand"><div class="brand-mark"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 24c4 0 5-15 9-15s5 11 9 11h6"/></svg></div><div><h1>Onset Log</h1><p class="muted">${sub}</p></div></div>`;
 function showLock(html) { $('#main').hidden = true; $('#lock').hidden = false; $('#lockCard').innerHTML = html; closeSheet(); }
-function showLockMessage(title, msg, retry) {
-  showLock(`${brandHTML('Private dose journal')}<div class="card"><h2>${esc(title)}</h2><p class="muted" style="margin-top:6px">${esc(msg)}</p></div>${retry ? '<button class="btn btn-primary btn-block" data-act="retryBoot">Try again</button>' : ''}`);
+function showLockMessage(title, msg, retry, erase) {
+  showLock(`${brandHTML('Private dose journal')}<div class="card"><h2>${esc(title)}</h2><p class="muted" style="margin-top:6px">${esc(msg)}</p></div>${retry ? '<button class="btn btn-primary btn-block" data-act="retryBoot">Try again</button>' : ''}${erase ? '<button class="btn btn-block" style="color:var(--danger)" data-act="forgot">Erase and start over</button>' : ''}`);
 }
 const privacyPoints = () => `<div class="privacy-points">
   <div>${ico('lock')}<span>Your entries are encrypted on this device with your passcode before they’re saved. Without the passcode they can’t be read.</span></div>
@@ -480,7 +542,7 @@ const privacyPoints = () => `<div class="privacy-points">
 function showWelcomeLocal() {
   showLock(`${brandHTML('Track when things kick in, peak and wear off.')}
   <div class="privacy-points">
-    <div>${ico('check')}<span>Your journal is saved only on this device. Nothing is uploaded or shared, there’s no tracking, and it works offline.</span></div>
+    <div>${ico('check')}<span>Your journal is saved only on this device, encrypted with a key that never leaves it. Nothing is uploaded or shared, there’s no tracking, and it works offline.</span></div>
     <div>${ico('shield')}<span>There’s no passcode, so your history and the emergency screen open instantly when you need them. Your phone’s lock screen protects it. You can add a passcode later in Settings.</span></div>
     <div>${ico('warn')}<span>Every dose is checked against your limits and known risky combinations before you log it.</span></div></div>
   <div class="card" style="display:flex;flex-direction:column;gap:12px">
@@ -519,6 +581,8 @@ async function createVault(pass, examples) {
     const salt = crypto.getRandomValues(new Uint8Array(16));
     key = await deriveKey(pass, salt, ITER);
     vault = { v: 1, enc: true, salt: b64(salt), iter: ITER, check: await encrypt(key, { ok: 'onset' }) };
+  } else if (store.kind === 'local') {
+    try { vault = await deviceVault(); } catch (e) { key = null; vault = { v: 1, enc: false }; }
   } else { key = null; vault = { v: 1, enc: false }; }
   try { await store.put('vault', vault); } catch (e) { toast('Couldn’t save yet. Will retry.'); }
   persist('meta', ...allMonthKeys());
@@ -685,7 +749,7 @@ function doseCard(d) {
   const showNext = next && latest && latest.id === d.id && next > t;
   const um = Object.entries(d.marks || {}).filter(([, v]) => v != null).map(([, v]) => `<i class="umark" style="left:${pct(v)}%"></i>`).join('');
   const times = [['Onset', k.onset], ['Peak', k.peak], ['Wear-off', k.wear], ['Ends', k.end]].map(([l, v]) => `<div class="${m >= v ? 'past' : ''}"><small>${l}</small><b>${fmtTime(d.t + v * MIN)}</b></div>`).join('');
-  const mk = (kk, label) => { const v = d.marks?.[kk]; return `<button data-act="mark" data-id="${d.id}" data-k="${kk}" class="${v != null ? 'set' : ''}">${v != null ? `${label} · ${fmtDur(v)}` : label}</button>`; };
+  const mk = (kk, label) => { const v = d.marks?.[kk]; return `<button data-act="mark" data-id="${esc(d.id)}" data-k="${kk}" class="${v != null ? 'set' : ''}">${v != null ? `${label} · ${fmtDur(v)}` : label}</button>`; };
   return `<article class="dose" style="--c:${esc(s.color)}">
     <div class="dose-head"><span class="dot"></span><div class="dose-title"><b>${esc(nameOf(s))}</b><span>${amtOf(d.amt, s)} · ${m < 0 ? 'in ' + fmtDur(-m) : fmtDur(m) + ' ago'} · ${fmtTime(d.t)}</span></div><span class="pill ${ph.key}">${ph.label}</span></div>
     <div><div class="track" aria-hidden="true"><i class="seg s1" style="width:${w[0]}%"></i><i class="seg s2" style="width:${w[1]}%"></i><i class="seg s3" style="width:${w[2]}%"></i><i class="seg s4" style="width:${w[3]}%"></i><b class="nowmark" style="left:${pct(m)}%"></b>${um}</div>
@@ -796,11 +860,11 @@ function entryRow(it) {
     const mk = d.marks || {}; const ml = [['onset', 'felt'], ['peak', 'peak'], ['end', 'wore off']].filter(([k]) => mk[k] != null).map(([k, l]) => `${l} ${fmtDur(mk[k])}`);
     if (ml.length) bits.push(ml.join(', '));
     if (d.notes && !discreet()) bits.push(d.notes);
-    return `<button class="row" data-act="editDose" data-id="${d.id}"><span class="time">${fmtTime(d.t)}</span><span class="dot" style="--c:${esc(s?.color)}"></span><span class="grow"><b>${esc(nameOf(s))} · ${amtOf(d.amt, s)}</b><small class="muted">${esc(bits.join(' · ')) || '&nbsp;'}</small></span>${d.flags?.length ? `<span title="Logged past a safety warning">${ico('flag', 'flag')}</span>` : ''}${d.example ? '<span class="tag ex">Example</span>' : ''}</button>`;
+    return `<button class="row" data-act="editDose" data-id="${esc(d.id)}"><span class="time">${fmtTime(d.t)}</span><span class="dot" style="--c:${esc(s?.color)}"></span><span class="grow"><b>${esc(nameOf(s))} · ${amtOf(d.amt, s)}</b><small class="muted">${esc(bits.join(' · ')) || '&nbsp;'}</small></span>${d.flags?.length ? `<span title="Logged past a safety warning">${ico('flag', 'flag')}</span>` : ''}${d.example ? '<span class="tag ex">Example</span>' : ''}</button>`;
   }
   const c = it.c;
   const vals = S.meta.metrics.filter(m => c.vals?.[m.id] != null).map(m => `${m.name} ${fmtNum(c.vals[m.id])}${m.unit ? ' ' + m.unit : ''}`);
-  return `<button class="row" data-act="editCheckin" data-id="${c.id}"><span class="time">${fmtTime(c.t)}</span><span class="dot" style="--c:var(--accent);border-radius:3px"></span><span class="grow"><b>Check-in</b><small class="muted">${esc(vals.join(' · ') || (discreet() ? '' : c.notes) || 'No ratings')}</small></span>${c.example ? '<span class="tag ex">Example</span>' : ''}</button>`;
+  return `<button class="row" data-act="editCheckin" data-id="${esc(c.id)}"><span class="time">${fmtTime(c.t)}</span><span class="dot" style="--c:var(--accent);border-radius:3px"></span><span class="grow"><b>Check-in</b><small class="muted">${esc(vals.join(' · ') || (discreet() ? '' : c.notes) || 'No ratings')}</small></span>${c.example ? '<span class="tag ex">Example</span>' : ''}</button>`;
 }
 
 /* ---------- INSIGHTS ---------- */
@@ -907,7 +971,7 @@ function renderSettings() {
   <div class="view">
     <section class="section"><h3>Privacy</h3>
       <div class="card section">
-        <p style="font-size:.9rem">${vault.enc ? '<b>Encrypted with your passcode.</b> ' : store.kind === 'cloud' ? '<b>Not encrypted.</b> ' : '<b>No passcode.</b> Anyone who unlocks this device can open it. '}Stored in ${esc(storeLabel())}. Nothing is shared, and the page makes no requests to other sites.</p>
+        <p style="font-size:.9rem">${vault.enc ? '<b>Encrypted with your passcode.</b> ' : vault.dev ? '<b>Encrypted with a key that never leaves this device.</b> The browser keeps the key locked away (on iPhone it is protected by the Keychain). There is no passcode, so anyone who unlocks this device can open the app. ' : '<b>Not encrypted.</b> '}Stored in ${esc(storeLabel())}. Nothing is shared, and the app is blocked from contacting any other site.</p>
         ${vault.enc ? `<div class="field"><label for="autoLock">Lock automatically after</label><select id="autoLock">${[[1, '1 minute'], [5, '5 minutes'], [15, '15 minutes'], [60, '1 hour'], [0, 'Never']].map(([v, l]) => `<option value="${v}" ${st.autoLock == v ? 'selected' : ''}>${l} of inactivity</option>`).join('')}</select></div>
         <div class="btn-row"><button class="btn" data-act="changePass">Change passcode</button><button class="btn" data-act="lock">${ico('lock')}Lock now</button></div>`
       : `<button class="btn btn-primary" data-act="changePass">${ico('lock')}Turn on passcode encryption</button>`}
@@ -919,7 +983,7 @@ function renderSettings() {
         <button class="btn btn-quiet" data-act="emergency">${ico('shield')}Emergency info and last 24 hours</button>
       </div>
       <div class="section-head"><h2>Combination warnings</h2><button class="btn btn-ghost" data-act="newRule">${ico('plus')}Add</button></div>
-      <div class="list">${M.rules.map(r => `<button class="row" data-act="editRule" data-id="${r.id}"><span class="grow"><b>${esc(r.a)} + ${esc(r.b)}</b><small class="muted">${esc(r.msg)}</small></span><span class="pill ${r.level === 'danger' ? 'wear' : ''}" style="${r.level === 'danger' ? 'background:var(--danger-soft);color:var(--danger)' : ''}">${r.level === 'danger' ? 'High' : 'Caution'}</span>${ico('chev', 'chev')}</button>`).join('') || '<p class="row muted">No rules.</p>'}</div>
+      <div class="list">${M.rules.map(r => `<button class="row" data-act="editRule" data-id="${esc(r.id)}"><span class="grow"><b>${esc(r.a)} + ${esc(r.b)}</b><small class="muted">${esc(r.msg)}</small></span><span class="pill ${r.level === 'danger' ? 'wear' : ''}" style="${r.level === 'danger' ? 'background:var(--danger-soft);color:var(--danger)' : ''}">${r.level === 'danger' ? 'High' : 'Caution'}</span>${ico('chev', 'chev')}</button>`).join('') || '<p class="row muted">No rules.</p>'}</div>
       <p class="muted" style="font-size:.82rem">A warning fires when two different substances with these tags are in effect at the same time. Tags are set on each substance in the Library. These rules are a starting point, not a complete interaction list.</p>
     </section>
     <section class="section"><h3>Tracking</h3>
@@ -930,8 +994,8 @@ function renderSettings() {
     </section>
     <section class="section"><h3>Your data</h3>
       <div class="card section">
-        <p style="font-size:.88rem">Backups are the only copy outside this journal. ${vault.enc ? 'The encrypted backup needs your current passcode to restore.' : ''}</p>
-        <div class="btn-row">${vault.enc ? '<button class="btn" data-act="exportEnc">Encrypted backup</button>' : ''}<button class="btn" data-act="exportPlain">Readable backup (JSON)</button><button class="btn" data-act="exportCsv">Doses as CSV</button><button class="btn" data-act="import">Restore a backup</button></div>
+        <p style="font-size:.88rem">Backups are the only copy outside this journal. The encrypted backup is locked with a password you choose when you make it. Readable backups and CSV files are not encrypted, so store them somewhere private.</p>
+        <div class="btn-row"><button class="btn btn-primary" data-act="exportEnc">Encrypted backup</button><button class="btn" data-act="exportPlain">Readable backup</button><button class="btn" data-act="exportCsv">Doses as CSV</button><button class="btn" data-act="import">Restore a backup</button></div>
         ${S.doses.some(d => d.example) || S.checkins.some(c => c.example) ? '<button class="btn btn-quiet" data-act="clearExamples">Remove example entries</button>' : ''}
         <button class="btn" style="color:var(--danger)" data-act="wipe">Erase everything</button>
       </div></section>
@@ -941,7 +1005,7 @@ function renderSettings() {
 
 /* ---------- sheets ---------- */
 let sheetCtx = null;
-function openSheet(title, body, ctx = {}) { sheetCtx = ctx; $('#sheetTitle').textContent = title; $('#sheetBody').innerHTML = body; $('#sheet').hidden = false; document.body.classList.add('noscroll'); $('.sheet-panel').scrollTop = 0; ctx.after && ctx.after(); }
+function openSheet(title, body, ctx = {}) { sheetCtx = ctx; $('#sheetTitle').textContent = title; $('#sheetBody').innerHTML = body; noMemory($('#sheetBody')); $('#sheet').hidden = false; document.body.classList.add('noscroll'); $('.sheet-panel').scrollTop = 0; ctx.after && ctx.after(); }
 function closeSheet() { $('#sheet').hidden = true; sheetCtx = null; document.body.classList.remove('noscroll'); }
 const subOptions = sel => {
   const list = S.meta.substances.filter(s => !s.archived || s.id === sel).sort((a, b) => (b.pinned - a.pinned) || a.name.localeCompare(b.name));
@@ -962,7 +1026,7 @@ function openDose(id, sid) {
     ${S.meta.fields.map(f => `<div class="field"><label for="f_x_${esc(f.id)}">${esc(f.name)}${f.unit ? ` (${esc(f.unit)})` : ''}</label><input id="f_x_${esc(f.id)}" type="${f.type === 'number' ? 'number' : 'text'}" ${f.type === 'number' ? 'inputmode="decimal" step="any"' : ''} value="${esc(v.extra?.[f.id] ?? '')}"></div>`).join('')}
     <div class="field"><label for="f_notes">Notes</label><textarea id="f_notes" placeholder="Brand, what you ate, how you slept…">${esc(v.notes)}</textarea></div>
     <button class="btn btn-primary btn-block" id="f_save" data-act="saveDose">${d ? 'Save changes' : 'Log dose'}</button>
-    ${d ? `<button class="btn btn-block" style="color:var(--danger)" data-act="delDose" data-id="${d.id}">Delete this dose</button>` : ''}
+    ${d ? `<button class="btn btn-block" style="color:var(--danger)" data-act="delDose" data-id="${esc(d.id)}">Delete this dose</button>` : ''}
   `, { type: 'dose', id: d?.id, after: () => { refreshDoseSub(false); refreshSafety(); } });
 }
 function refreshDoseSub(setAmt) {
@@ -1023,7 +1087,7 @@ function openCheckin(id) {
     <p class="hint muted" style="font-size:.8rem">Drag a slider to rate it. Anything left on “skip” isn’t recorded.</p>
     <div class="field"><label for="c_notes">Notes</label><textarea id="c_notes" placeholder="What you notice">${esc(v.notes)}</textarea></div>
     <button class="btn btn-primary btn-block" data-act="saveCheckin">${c ? 'Save changes' : 'Save check-in'}</button>
-    ${c ? `<button class="btn btn-block" style="color:var(--danger)" data-act="delCheckin" data-id="${c.id}">Delete this check-in</button>` : ''}
+    ${c ? `<button class="btn btn-block" style="color:var(--danger)" data-act="delCheckin" data-id="${esc(c.id)}">Delete this check-in</button>` : ''}
   `, { type: 'checkin', id: c?.id });
 }
 function saveCheckin() {
@@ -1101,7 +1165,7 @@ function openRule(id) {
     <div class="field"><span class="lbl">Severity</span><div class="radio-seg"><label><input type="radio" name="r_level" value="warn" ${r.level !== 'danger' ? 'checked' : ''}><span>Caution</span></label><label><input type="radio" name="r_level" value="danger" ${r.level === 'danger' ? 'checked' : ''}><span>High</span></label></div></div>
     <div class="field"><label for="r_msg">Message</label><textarea id="r_msg" placeholder="What to watch for">${esc(r.msg)}</textarea></div>
     <button class="btn btn-primary btn-block" data-act="saveRule">Save</button>
-    ${id ? `<button class="btn btn-block" style="color:var(--danger)" data-act="delRule" data-id="${id}">Delete</button>` : ''}
+    ${id ? `<button class="btn btn-block" style="color:var(--danger)" data-act="delRule" data-id="${esc(id)}">Delete</button>` : ''}
   `, { type: 'rule', id });
 }
 function openMetric(id) {
@@ -1195,14 +1259,28 @@ async function deliver(filename, data, mime) {
   openSheet('Your backup', `<p class="muted" style="font-size:.88rem">Saving a file isn’t available here. Copy this text and keep it somewhere private.</p><textarea id="exportText" readonly rows="10" style="font-family:var(--f-mono);font-size:12px">${esc(data)}</textarea><button class="btn btn-primary btn-block" data-act="copyExport">Copy</button>`, { type: 'export' });
 }
 const stamp = () => new Date().toISOString().slice(0, 10);
-async function exportEnc() {
-  clearTimeout(saveTimer); await flush();
-  const docs = { meta: await pack(S.meta) }; for (const mk of allMonthKeys()) docs[mk] = await pack(monthData(mk));
-  await deliver(`onset-log-encrypted-${stamp()}.json`, JSON.stringify({ app: 'onset-log', v: 1, kind: 'encrypted', exported: new Date().toISOString(), vault: { salt: vault.salt, iter: vault.iter, check: vault.check }, docs }), 'application/json');
+function exportEnc() {
+  openSheet('Encrypted backup', `
+    <p class="muted" style="font-size:.88rem">Choose a password for this backup file. You’ll need it to restore. It can be different from any passcode you use in the app.</p>
+    <div class="field"><label for="bp1">Backup password</label><input id="bp1" type="password" autocomplete="new-password"></div>
+    <div class="field"><label for="bp2">Repeat password</label><input id="bp2" type="password" autocomplete="new-password"></div>
+    <p class="err" id="bpErr"></p>
+    <button class="btn btn-primary btn-block" data-act="doExportEnc">Make encrypted backup</button>`, { type: 'export' });
+}
+async function doExportEnc() {
+  const err = $('#bpErr'), p1 = $('#bp1').value, p2 = $('#bp2').value;
+  if (p1.length < 6) return err.textContent = 'Use at least 6 characters.';
+  if (p1 !== p2) return err.textContent = 'The passwords don’t match.';
+  err.textContent = 'Encrypting…';
+  const salt = crypto.getRandomValues(new Uint8Array(16)), k = await deriveKey(p1, salt, ITER);
+  const docs = { meta: await encrypt(k, S.meta) }; for (const mk of allMonthKeys()) docs[mk] = await encrypt(k, monthData(mk));
+  const out = JSON.stringify({ app: 'onset-log', v: 1, kind: 'encrypted', exported: new Date().toISOString(), vault: { salt: b64(salt), iter: ITER, check: await encrypt(k, { ok: 'onset' }) }, docs });
+  closeSheet();
+  await deliver(`onset-log-encrypted-${stamp()}.json`, out, 'application/json');
 }
 async function exportPlain() { await deliver(`onset-log-${stamp()}.json`, JSON.stringify({ app: 'onset-log', v: 1, kind: 'plain', exported: new Date().toISOString(), meta: S.meta, doses: S.doses, checkins: S.checkins }, null, 1), 'application/json'); }
 async function exportCsv() {
-  const q = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const q = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const f = S.meta.fields;
   const rows = [['time', 'substance', 'amount', 'unit', 'form', 'stomach', 'felt_min', 'peak_min', 'wore_off_min', 'warnings', 'notes', ...f.map(x => x.name)]];
   [...S.doses].sort((a, b) => a.t - b.t).forEach(d => { const s = sub(d.sid) || {}; rows.push([new Date(d.t).toISOString(), s.name, d.amt, s.unit, d.form, d.stomach, d.marks?.onset ?? '', d.marks?.peak ?? '', d.marks?.end ?? '', (d.flags || []).join('; '), d.notes, ...f.map(x => d.extra?.[x.id] ?? '')]); });
@@ -1213,7 +1291,7 @@ function openImport() {
     <p class="muted" style="font-size:.88rem">Entries from the backup are merged into this journal. Entries with the same ID are replaced by the backup’s copy.</p>
     <div class="field"><label for="imFile">Backup file</label><input id="imFile" type="file" accept=".json,application/json"></div>
     <div class="field"><label for="imText">Or paste the backup text</label><textarea id="imText" rows="5" style="font-family:var(--f-mono);font-size:12px"></textarea></div>
-    <div class="field" id="imPassWrap" hidden><label for="imPass">Passcode used when this backup was made</label><input id="imPass" type="password"></div>
+    <div class="field" id="imPassWrap" hidden><label for="imPass">Password used when this backup was made</label><input id="imPass" type="password"></div>
     <p class="err" id="imErr"></p>
     <button class="btn btn-primary btn-block" data-act="doImport">Restore</button>`, { type: 'import' });
   $('#imFile').addEventListener('change', async e => { const f = e.target.files[0]; if (f) { $('#imText').value = await f.text(); checkImportKind(); } });
@@ -1231,14 +1309,15 @@ async function doImport() {
       const k = await deriveKey($('#imPass').value, unb64(j.vault.salt), j.vault.iter || ITER);
       await decrypt(k, j.vault.check);
       const meta = await decrypt(k, j.docs.meta); const doses = [], checkins = [];
-      for (const [dk, dv] of Object.entries(j.docs)) if (dk.startsWith('m-')) { const m = await decrypt(k, dv); doses.push(...(m.doses || [])); checkins.push(...(m.checkins || [])); }
+      for (const [dk, dv] of Object.entries(j.docs)) if (dk.startsWith('m-')) { const m = await decrypt(k, dv); if (m && Array.isArray(m.doses)) doses.push(...m.doses); if (m && Array.isArray(m.checkins)) checkins.push(...m.checkins); }
       data = { meta, doses, checkins };
-    } else data = { meta: j.meta, doses: j.doses || [], checkins: j.checkins || [] };
-  } catch { return err.textContent = 'Couldn’t decrypt. Check the passcode for that backup.'; }
+    } else data = { meta: j.meta, doses: Array.isArray(j.doses) ? j.doses : [], checkins: Array.isArray(j.checkins) ? j.checkins : [] };
+  } catch { return err.textContent = 'Couldn’t decrypt. Check the password for that backup.'; }
+  data = { meta: isObj(data.meta) ? cMeta(data.meta) : null, doses: cList(data.doses, cDose), checkins: cList(data.checkins, cCheckin) };
   const mergeBy = (a, b) => { const m = new Map(a.map(x => [x.id, x])); b.forEach(x => x && x.id && m.set(x.id, x)); return [...m.values()]; };
   S.doses = mergeBy(S.doses, data.doses).sort((a, b) => b.t - a.t);
   S.checkins = mergeBy(S.checkins, data.checkins).sort((a, b) => b.t - a.t);
-  if (data.meta) { ['substances', 'rules', 'metrics', 'fields'].forEach(k => { if (Array.isArray(data.meta[k])) S.meta[k] = mergeBy(S.meta[k], data.meta[k]); }); if (data.meta.emergency?.notes && !S.meta.emergency.notes) S.meta.emergency.notes = data.meta.emergency.notes; }
+  if (data.meta) { ['substances', 'rules', 'metrics', 'fields'].forEach(k => { if (Array.isArray(data.meta[k])) S.meta[k] = mergeBy(S.meta[k], data.meta[k]); }); if (data.meta.emergency.notes && !S.meta.emergency.notes) S.meta.emergency.notes = data.meta.emergency.notes; }
   persist('meta', ...allMonthKeys()); closeSheet(); render();
   toast(`Restored ${data.doses.length} doses and ${data.checkins.length} check-ins`);
 }
@@ -1251,7 +1330,7 @@ function openWipe(fromLock) {
 async function doWipe() {
   if ($('#wipeTxt').value.trim().toUpperCase() !== 'ERASE') return toast('Type ERASE to confirm.');
   clearTimeout(saveTimer); pending.clear();
-  try { const docs = await store.all(); for (const k of Object.keys(docs)) await store.del(k); }
+  try { const docs = await store.all(); for (const k of Object.keys(docs)) await store.del(k); try { await idbDo('readwrite', s => s.delete('device')); } catch { } }
   catch { return toast('Couldn’t erase. Check your connection and try again.'); }
   S = null; key = null; vault = null; closeSheet(); showSetup(); toast('Erased');
 }
@@ -1331,7 +1410,7 @@ const ACT = {
   copySummary: () => copyText($('#summaryText').value),
   copyExport: () => { const t = $('#exportText'); t.select(); copyText(t.value); },
   changePass: () => openChangePass(), savePass: () => savePass(),
-  exportEnc: () => exportEnc(), exportPlain: () => exportPlain(), exportCsv: () => exportCsv(),
+  exportEnc: () => exportEnc(), doExportEnc: () => doExportEnc(), exportPlain: () => exportPlain(), exportCsv: () => exportCsv(),
   import: () => openImport(), doImport: () => doImport(),
   wipe: () => openWipe(false), doWipe: () => doWipe()
 };
