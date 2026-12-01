@@ -36,7 +36,7 @@ Curves are estimates from typical published values and your own adjustments, not
 
 ## Development
 
-`index.html` is the whole app as a single page. `sh build.sh` builds the installable version into `dist/`: it splits the script into `app.js`, adds the security policy, the web app manifest, icons and an offline service worker. Vercel runs the same build on every push (`vercel.json`), which also sets the security headers.
+`index.html` is the whole app as a single page. `sh build.sh` builds the installable version into `dist/`: it splits the script into `app.js`, adds the security policy, the web app manifest, icons and an offline service worker. Every push to `main` deploys automatically to https://onset-log.vercel.app: Vercel runs the same build (`vercel.json`), which also sets the security headers.
 
 ## Credits
 
