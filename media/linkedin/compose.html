@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Onset Log LinkedIn layouts</title>
+<style>
+/* Layout: chart-paper navy ground, headline block on top, phone screenshots bleeding off the bottom edge. */
+:root{
+  --ground:#0B1020; --ground-2:#121a33; --ink:#F2F4FA; --muted:#A9B1C6; --accent:#8199FF; --accent-2:#2C4CD3; --frame:#1D2437; --grid:rgba(129,153,255,.07);
+  --f-display:ui-rounded,"SF Pro Rounded","SF Pro Display",system-ui,sans-serif; --f-body:-apple-system,"SF Pro Text",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html,body{background:#05070d}
+@page{margin:0}
+.slide{position:relative;overflow:hidden;background:var(--ground);color:var(--ink);font-family:var(--f-body);break-after:page}
+.slide::before{content:"";position:absolute;inset:0;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:54px 54px;mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.35) 70%,transparent 100%)}
+.slide::after{content:"";position:absolute;inset:auto -10% -30% -10%;height:70%;background:radial-gradient(ellipse at 50% 40%,rgba(44,76,211,.35),transparent 65%);pointer-events:none}
+.curve{position:absolute;left:0;right:0;opacity:.18}
+.kicker{display:flex;align-items:center;gap:14px;font-family:var(--f-display);font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.mark{width:44px;height:44px;border-radius:12px;background:var(--accent-2);display:grid;place-items:center}
+.mark svg{width:28px;height:28px}
+h1{font-family:var(--f-display);font-weight:800;letter-spacing:-.02em;line-height:1.04;text-wrap:balance}
+.sub{color:var(--muted);line-height:1.38;text-wrap:pretty}
+.phone{position:absolute;border-radius:58px;background:var(--frame);padding:12px;box-shadow:0 40px 80px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.06) inset}
+.phone img{display:block;width:100%;border-radius:47px}
+.phone::before{content:"";position:absolute;top:24px;left:50%;transform:translateX(-50%);width:110px;height:30px;border-radius:20px;background:#05070d;z-index:2}
+.pills{display:flex;flex-wrap:wrap;gap:12px}
+.pill{border:1px solid rgba(129,153,255,.35);color:var(--ink);background:rgba(129,153,255,.08);border-radius:999px;padding:10px 20px;font-weight:600}
+.foot{position:absolute;font-weight:600;color:var(--muted);letter-spacing:.02em}
+.foot b{color:var(--ink)}
+.num{font-variant-numeric:tabular-nums}
+
+/* carousel slide 1080x1350 */
+.c{width:1080px;height:1350px}
+.c .top{position:absolute;left:84px;right:84px;top:92px;display:flex;flex-direction:column;gap:26px;z-index:3}
+.c .kicker{font-size:24px}
+.c h1{font-size:76px}
+.c .sub{font-size:31px;max-width:860px}
+.c .count{position:absolute;right:84px;top:100px;font-family:var(--f-display);font-weight:700;color:var(--muted);font-size:24px;z-index:3}
+.c .phone{width:470px;left:50%;transform:translateX(-50%);top:560px;z-index:2}
+.c .phone.l{left:calc(50% - 250px)}
+.c .phone.r{left:calc(50% + 250px);top:640px}
+.c .phone.pair{width:420px}
+
+/* post image 1200x627 */
+.h{width:1200px;height:627px}
+.h .top{position:absolute;left:72px;top:0;bottom:0;width:520px;display:flex;flex-direction:column;justify-content:center;gap:22px;z-index:3}
+.h .kicker{font-size:18px}
+.h .mark{width:38px;height:38px}
+.h h1{font-size:54px}
+.h .sub{font-size:22px}
+.h .url{font-size:20px;font-weight:700;color:var(--accent)}
+.h .phone{width:250px;border-radius:38px;padding:8px}
+.h .phone img{border-radius:31px}
+.h .phone::before{top:15px;width:70px;height:20px}
+</style></head>
+<body>
+<script>
+const MARK = '<div class="mark"><svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"><path d="M4 24c4 0 5-15 9-15s5 11 9 11h6"/></svg></div>';
+const CURVE = (y, h) => `<svg class="curve" style="top:${y}px;height:${h}px" viewBox="0 0 1000 300" preserveAspectRatio="none"><path d="M0 280 C 120 280, 150 30, 260 30 S 420 200, 1000 250" fill="none" stroke="#8199FF" stroke-width="3"/></svg>`;
+const phone = (src, cls = '', style = '') => `<div class="phone ${cls}" style="${style}"><img src="screens/${src}.png" alt=""></div>`;
+const kicker = t => `<div class="kicker">${MARK}<span>${t}</span></div>`;
+
+const SLIDES = [
+  { kick: 'Onset Log', h: 'When does it actually kick in?', s: 'A private app that charts when caffeine and medications kick in, peak and wear off, so you can see how your body really reacts.', body: phone('02-now') },
+  { kick: 'Your timing', h: 'Learn your own timing, not the textbook’s.', s: 'Tap “Felt it”, “Peaking” and “Wore off” as they happen. Insights compares your medians with the reference curve and can switch to yours.', body: phone('06-insights') },
+  { kick: 'Safety first', h: 'Checked before every dose.', s: 'Per-dose and 24-hour limits, minimum gaps between doses, and risky combinations are flagged before anything is logged.', body: phone('04-safety-warning', 'pair l') + phone('05-combination-warning', 'pair r') },
+  { kick: 'Any substance', h: 'Track anything, your way.', s: 'Edit onset, peak, half-life and limits with a live curve preview, and define the ratings and details you care about.', body: phone('08-substance-editor') },
+  { kick: 'Private by design', h: 'Your data never leaves your phone.', s: '', extra: '<div class="pills"><span class="pill">Encrypted on device</span><span class="pill">Blocked from contacting other sites</span><span class="pill">No account</span><span class="pill">No tracking</span><span class="pill">Works offline</span></div>', body: phone('01-welcome') },
+  { kick: 'Open source', h: 'Free, installable, and open source.', s: 'Add it to your home screen from Safari. Built with Claude Code.', extra: '<div class="pills"><span class="pill">onset-log.vercel.app</span><span class="pill">github.com/gabe-husain/onset-log</span></div>', body: phone('09-safety-screen', 'pair l') + phone('10-journal', 'pair r') }
+];
+
+function slide(i) {
+  const s = SLIDES[i];
+  return `<section class="slide c">${CURVE(640, 300)}
+    <div class="count num">${i + 1} / ${SLIDES.length}</div>
+    <div class="top">${kicker(s.kick)}<h1>${s.h}</h1>${s.s ? `<p class="sub">${s.s}</p>` : ''}${s.extra || ''}</div>
+    ${s.body}</section>`;
+}
+function hero() {
+  return `<section class="slide h">${CURVE(330, 260)}
+    <div class="top">${kicker('Onset Log')}<h1>When does it actually kick in?</h1><p class="sub">A private app that charts when caffeine and medications kick in, peak and wear off, with safety checks before every dose.</p><div class="url">onset-log.vercel.app</div></div>
+    ${phone('06-insights', '', 'left:650px;top:150px;z-index:1;opacity:.95')}
+    ${phone('04-safety-warning', '', 'left:930px;top:120px;z-index:1;opacity:.95')}
+    ${phone('02-now', '', 'left:790px;top:60px;z-index:2')}</section>`;
+}
+const q = new URLSearchParams(location.search);
+const v = q.get('v');
+document.body.innerHTML = v === 'hero' ? hero() : v === 'all' ? SLIDES.map((_, i) => slide(i)).join('') : slide(+v || 0);
+document.fonts.ready.then(() => Promise.all([...document.images].map(im => im.decode().catch(() => {})))).then(() => document.body.dataset.ready = '1');
+</script>
+</body></html>
